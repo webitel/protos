@@ -52,7 +52,8 @@ message ThreadUpdates {
 
   int64 unread_count = 4;
 
-  // The thread itself, set when it is new to the caller (created or joined since cursor).
+  // The thread itself, set when it is new to the caller (created or joined since cursor)
+  // or when its attributes changed since cursor (e.g. crm_contact_id); replace the cached thread.
   // Same model as the thread list, except last_msg and updates_cursor are never set here.
   Thread dialog = 5;
 
@@ -62,6 +63,7 @@ message ThreadUpdates {
   // New or changed messages in their current state; upsert by id.
   repeated UpdatedMessage messages = 7;
 
+  // Ids of deleted_messages, kept for older clients; prefer deleted_messages.
   repeated string deleted_message_ids = 8;
 
   repeated ThreadMemberChange member_changes = 9;
@@ -69,22 +71,42 @@ message ThreadUpdates {
   // Delivery/read horizons in message seq.
   repeated MemberReadState read_states = 10;
 
-  // Messages that failed to reach a member since the cursor.
-  repeated MessageFailure failures = 11;
+  // Delivery failures ride on UpdatedMessage.failures.
+  reserved 11;
+  reserved "failures";
+
+  // Messages deleted since cursor, with when and who deleted them; drop them by id.
+  repeated DeletedMessage deleted_messages = 12;
+
+  // The caller's current tags on the thread, set only when they changed since cursor; replace the
+  // cached ones. Absent means unchanged, empty items means every tag was removed.
+  ThreadTags tags = 13;
+
+  // The thread's CRM contact candidates changed since cursor: re-read them
+  // (GET /v1/threads/{thread_id}/contact_candidates).
+  bool contact_candidates_changed = 14;
 }
 
-// MessageFailure is a message that could not be delivered to a member.
-message MessageFailure {
-  string message_id = 1;
-  ThreadMember member = 2;
-  MessageFailureError error = 3;
+// ThreadTags is the caller's own tags on a thread.
+message ThreadTags {
+  repeated string items = 1;
 }
 
-message MessageFailureError {
-  string code = 1;
-  string message = 2;
-}
 
+// DeletedMessage is a message deleted since cursor.
+message DeletedMessage {
+  string id = 1;
+
+  // Unix time in milliseconds when the message was deleted.
+  int64 deleted_at = 2;
+
+  // Member who deleted the message, in the same shape as a message's sender.
+  ThreadMember deleted_by = 3;
+
+  // Id of the message that replaced this one when it was a failed send the
+  // sender retried. Set: drop the bubble without a "deleted" placeholder.
+  string replaced_by = 4;
+}
 
 // UpdatedMessage is what a client needs to render or re-render a message bubble.
 message UpdatedMessage {
@@ -106,6 +128,11 @@ message UpdatedMessage {
   Interactive interactive = 15;
   System system = 16;
   repeated MessageReaction reactions = 17;
+  // Members the message could not be delivered to, with the provider's reason.
+  // Empty when it reached everyone.
+  repeated DeliveryFailure failures = 18;
+  // The button press on an interactive message; unset until a button is pressed.
+  InteractiveCallback reacted_metadata = 19;
 }
 
 message ThreadMemberChange {

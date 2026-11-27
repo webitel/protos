@@ -113,9 +113,6 @@
       "name": "SchemaVariablesService"
     },
     {
-      "name": "SchemaVersionService"
-    },
-    {
       "name": "SystemSettingService"
     },
     {
@@ -129,9 +126,6 @@
     },
     {
       "name": "UserHelperService"
-    },
-    {
-      "name": "UserNotificationService"
     },
     {
       "name": "WebHookService"
@@ -644,6 +638,18 @@
               "format": "int64"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "user_deactivated",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "any",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -1019,6 +1025,18 @@
               "format": "int64"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "user_deactivated",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "any",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -3545,6 +3563,46 @@
         ]
       }
     },
+    "/call_center/list/{list_id}/communication/bulk": {
+      "post": {
+        "summary": "Bulk create ListCommunication",
+        "operationId": "CreateListCommunicationBulk",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/engine.ListCommunicationBulkResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/engine.ListService.CreateListCommunicationBulkBody"
+            }
+          }
+        ],
+        "tags": [
+          "ListService"
+        ]
+      }
+    },
     "/call_center/list/{list_id}/communication/{id}": {
       "get": {
         "summary": "List item",
@@ -5399,6 +5457,45 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/engine.MemberService.AttemptsRenewalResultBody"
+            }
+          }
+        ],
+        "tags": [
+          "MemberService"
+        ]
+      }
+    },
+    "/call_center/queues/attempts/{attempt_id}/transfer": {
+      "patch": {
+        "operationId": "TransferAttempt",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/engine.TransferAttemptResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/engine.MemberService.TransferAttemptBody"
             }
           }
         ],
@@ -7302,50 +7399,6 @@
       }
     },
     "/call_center/queues/{queue_id}/members/{member_id}/attempts": {
-      "get": {
-        "summary": "SearchMemberAttempts",
-        "operationId": "SearchMemberAttempts",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.ListMemberAttempt"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "queue_id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "member_id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "domain_id",
-            "in": "query",
-            "required": false,
-            "type": "string",
-            "format": "int64"
-          }
-        ],
-        "tags": [
-          "MemberService"
-        ]
-      },
       "post": {
         "summary": "Offline queue",
         "operationId": "CreateAttempt",
@@ -12182,6 +12235,12 @@
               ]
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "hide_number",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -12759,38 +12818,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/engine.LogoutEmailProfileResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "integer",
-            "format": "int32"
-          }
-        ],
-        "tags": [
-          "EmailProfileService"
-        ]
-      }
-    },
-    "/email/profile/{id}/test": {
-      "get": {
-        "summary": "EmailProfile check login",
-        "operationId": "TestEmailProfile",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.TestEmailProfileResponse"
             }
           },
           "default": {
@@ -14571,73 +14598,6 @@
         ]
       }
     },
-    "/routing/schema/{schema_id}/versions": {
-      "get": {
-        "operationId": "SearchSchemaVersion",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.SearchSchemaVersionResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "schema_id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "type": "integer",
-            "format": "int32"
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "type": "integer",
-            "format": "int32"
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "sort",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "fields",
-            "in": "query",
-            "required": false,
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "collectionFormat": "multi"
-          }
-        ],
-        "tags": [
-          "SchemaVersionService"
-        ]
-      }
-    },
     "/routing/variables": {
       "get": {
         "summary": "List of RoutingVariable",
@@ -14896,7 +14856,6 @@
                 "enable_omnichannel",
                 "member_chunk_size",
                 "amd_cancel_not_human",
-                "scheme_version_limit",
                 "enable_2fa",
                 "export_settings",
                 "search_number_length",
@@ -14932,7 +14891,11 @@
                 "login_options",
                 "default_members_filter",
                 "self_assigned_call_sound_notification",
-                "message_ttl"
+                "record_all_calls",
+                "auto_deactivation_period",
+                "auto_deletion_period",
+                "max_login_attempts",
+                "block_login_time"
               ]
             },
             "collectionFormat": "multi"
@@ -15610,168 +15573,6 @@
         ]
       }
     },
-    "/user/notifications": {
-      "get": {
-        "operationId": "SearchUserNotification",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.ListUserNotification"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "type": "integer",
-            "format": "int32"
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "type": "integer",
-            "format": "int32"
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "sort",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "fields",
-            "in": "query",
-            "required": false,
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "collectionFormat": "multi"
-          },
-          {
-            "name": "created_at.from",
-            "in": "query",
-            "required": false,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "created_at.to",
-            "in": "query",
-            "required": false,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "read",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          }
-        ],
-        "tags": [
-          "UserNotificationService"
-        ]
-      }
-    },
-    "/user/notifications/count": {
-      "get": {
-        "operationId": "CountUserNotification",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.CountUserNotificationResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "created_at.from",
-            "in": "query",
-            "required": false,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "created_at.to",
-            "in": "query",
-            "required": false,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "read",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          }
-        ],
-        "tags": [
-          "UserNotificationService"
-        ]
-      }
-    },
-    "/user/notifications/read": {
-      "put": {
-        "operationId": "MarkReadUserNotification",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.MarkReadUserNotificationResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/engine.MarkReadUserNotificationRequest"
-            }
-          }
-        ],
-        "tags": [
-          "UserNotificationService"
-        ]
-      }
-    },
     "/user/widget/activity/today": {
       "get": {
         "operationId": "ActivityWorkspaceWidget",
@@ -16247,6 +16048,9 @@
         },
         "status_type": {
           "type": "string"
+        },
+        "user_deactivated": {
+          "type": "boolean"
         }
       }
     },
@@ -17115,6 +16919,9 @@
         "chat_time": {
           "type": "string",
           "format": "int64"
+        },
+        "user_deactivated": {
+          "type": "boolean"
         }
       }
     },
@@ -17203,6 +17010,9 @@
           "type": "string"
         },
         "screen_control": {
+          "type": "boolean"
+        },
+        "user_deactivated": {
           "type": "boolean"
         }
       }
@@ -18100,6 +17910,9 @@
         },
         "conversation_id": {
           "type": "string"
+        },
+        "rated_user_deactivated": {
+          "type": "boolean"
         }
       }
     },
@@ -18675,15 +18488,6 @@
     "engine.ConfirmPushResponse": {
       "type": "object"
     },
-    "engine.CountUserNotificationResponse": {
-      "type": "object",
-      "properties": {
-        "count": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
-    },
     "engine.CreateAgentPauseCauseRequest": {
       "type": "object",
       "properties": {
@@ -19141,6 +18945,21 @@
         },
         "params": {
           "$ref": "#/definitions/engine.EmailProfileParams"
+        }
+      }
+    },
+    "engine.CreateListCommunicationBulkItem": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "expire_at": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -20536,6 +20355,9 @@
         },
         "user_agent": {
           "type": "string"
+        },
+        "hide_number": {
+          "type": "boolean"
         }
       }
     },
@@ -21059,6 +20881,40 @@
         }
       }
     },
+    "engine.ListCommunicationBulkError": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "item": {
+          "$ref": "#/definitions/engine.ListCommunication"
+        },
+        "error": {
+          "$ref": "#/definitions/google.rpc.Status"
+        }
+      }
+    },
+    "engine.ListCommunicationBulkResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.ListCommunication"
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.ListCommunicationBulkError"
+          }
+        }
+      }
+    },
     "engine.ListCommunicationType": {
       "type": "object",
       "properties": {
@@ -21130,21 +20986,6 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/engine.MemberInQueue"
-          }
-        }
-      }
-    },
-    "engine.ListMemberAttempt": {
-      "type": "object",
-      "properties": {
-        "next": {
-          "type": "boolean"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/engine.MemberAttempt"
           }
         }
       }
@@ -21506,6 +21347,18 @@
         }
       }
     },
+    "engine.ListService.CreateListCommunicationBulkBody": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.CreateListCommunicationBulkItem"
+          }
+        }
+      }
+    },
     "engine.ListService.UpdateListBody": {
       "type": "object",
       "properties": {
@@ -21686,21 +21539,6 @@
         }
       }
     },
-    "engine.ListUserNotification": {
-      "type": "object",
-      "properties": {
-        "next": {
-          "type": "boolean"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/engine.UserNotification"
-          }
-        }
-      }
-    },
     "engine.ListUserStatus": {
       "type": "object",
       "properties": {
@@ -21760,98 +21598,6 @@
         },
         "name": {
           "type": "string"
-        }
-      }
-    },
-    "engine.MarkReadUserNotificationRequest": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "format": "int64"
-          }
-        },
-        "all": {
-          "type": "boolean"
-        }
-      }
-    },
-    "engine.MarkReadUserNotificationResponse": {
-      "type": "object",
-      "properties": {
-        "count": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
-    },
-    "engine.MemberAttempt": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "int64"
-        },
-        "member": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "created_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "destination": {
-          "type": "string"
-        },
-        "weight": {
-          "type": "integer",
-          "format": "int32"
-        },
-        "originate_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "answered_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "bridged_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "hangup_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "resource": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "leg_a_id": {
-          "type": "string"
-        },
-        "leg_b_id": {
-          "type": "string"
-        },
-        "node": {
-          "type": "string"
-        },
-        "result": {
-          "type": "string"
-        },
-        "agent": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "bucket": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "logs": {},
-        "active": {
-          "type": "boolean"
-        },
-        "attempts": {
-          "type": "integer",
-          "format": "int32"
         }
       }
     },
@@ -22471,6 +22217,20 @@
         },
         "q": {
           "type": "string"
+        }
+      }
+    },
+    "engine.MemberService.TransferAttemptBody": {
+      "type": "object",
+      "properties": {
+        "agent_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Exactly one of agent_id or queue_id must be set."
+        },
+        "queue_id": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -24738,35 +24498,6 @@
         }
       }
     },
-    "engine.SchemaVersion": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "int64"
-        },
-        "schema_id": {
-          "type": "string",
-          "format": "int64"
-        },
-        "created_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "created_by": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "schema": {},
-        "payload": {},
-        "version": {
-          "type": "string",
-          "format": "uint64"
-        },
-        "note": {
-          "type": "string"
-        }
-      }
-    },
     "engine.SearchHistoryCallRequest": {
       "type": "object",
       "properties": {
@@ -24997,6 +24728,9 @@
           "items": {
             "$ref": "#/definitions/engine.QueueType"
           }
+        },
+        "hide_number": {
+          "type": "boolean"
         }
       }
     },
@@ -25017,21 +24751,6 @@
         }
       },
       "description": "Search results for online skills."
-    },
-    "engine.SearchSchemaVersionResponse": {
-      "type": "object",
-      "properties": {
-        "next": {
-          "type": "boolean"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/engine.SchemaVersion"
-          }
-        }
-      }
     },
     "engine.SendPushResponse": {
       "type": "object",
@@ -25268,7 +24987,6 @@
         "enable_omnichannel",
         "member_chunk_size",
         "amd_cancel_not_human",
-        "scheme_version_limit",
         "enable_2fa",
         "export_settings",
         "search_number_length",
@@ -25304,7 +25022,11 @@
         "login_options",
         "default_members_filter",
         "self_assigned_call_sound_notification",
-        "message_ttl"
+        "record_all_calls",
+        "auto_deactivation_period",
+        "auto_deletion_period",
+        "max_login_attempts",
+        "block_login_time"
       ],
       "default": "empty_system_settings_name"
     },
@@ -25581,14 +25303,6 @@
         }
       }
     },
-    "engine.TestEmailProfileResponse": {
-      "type": "object",
-      "properties": {
-        "error": {
-          "type": "string"
-        }
-      }
-    },
     "engine.Timezone": {
       "type": "object",
       "properties": {
@@ -25623,6 +25337,9 @@
           "$ref": "#/definitions/engine.Lookup"
         }
       }
+    },
+    "engine.TransferAttemptResponse": {
+      "type": "object"
     },
     "engine.Trigger": {
       "type": "object",
@@ -25869,29 +25586,6 @@
         }
       }
     },
-    "engine.UserNotification": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "int64"
-        },
-        "created_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "type": {
-          "type": "string"
-        },
-        "message": {
-          "type": "string"
-        },
-        "read_at": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
-    },
     "engine.UserStatus": {
       "type": "object",
       "properties": {
@@ -26030,10 +25724,12 @@
       "type": "object",
       "properties": {
         "@type": {
-          "type": "string"
+          "type": "string",
+          "description": "Identifies the type of the serialized Protobuf message with a URI reference\nconsisting of a prefix ending in a slash and the fully-qualified type name.\n\nExample: type.googleapis.com/google.protobuf.StringValue\n\nThis string must contain at least one `/` character, and the content after\nthe last `/` must be the fully-qualified name of the type in canonical\nform, without a leading dot. Do not write a scheme on these URI references\nso that clients do not attempt to contact them.\n\nThe prefix is arbitrary and Protobuf implementations are expected to\nsimply strip off everything up to and including the last `/` to identify\nthe type. `type.googleapis.com/` is a common default prefix that some\nlegacy implementations require. This prefix does not indicate the origin of\nthe type, and URIs containing it are not expected to respond to any\nrequests.\n\nAll type URL strings must be legal URI references with the additional\nrestriction (for the text format) that the content of the reference\nmust consist only of alphanumeric characters, percent-encoded escapes, and\ncharacters in the following set (not including the outer backticks):\n`/-.~_!$\u0026()*+,;=`. Despite our allowing percent encodings, implementations\nshould not unescape them to prevent confusion with existing parsers. For\nexample, `type.googleapis.com%2FFoo` should be rejected.\n\nIn the original design of `Any`, the possibility of launching a type\nresolution service at these type URLs was considered but Protobuf never\nimplemented one and considers contacting these URLs to be problematic and\na potential security issue. Do not attempt to contact type URLs."
         }
       },
-      "additionalProperties": {}
+      "additionalProperties": {},
+      "description": "`Any` contains an arbitrary serialized protocol buffer message along with a\nURL that describes the type of the serialized message.\n\nIn its binary encoding, an `Any` is an ordinary message; but in other wire\nforms like JSON, it has a special encoding. The format of the type URL is\ndescribed on the `type_url` field.\n\nProtobuf APIs provide utilities to interact with `Any` values:\n\n- A 'pack' operation accepts a message and constructs a generic `Any` wrapper\n  around it.\n- An 'unpack' operation reads the content of an `Any` message, either into an\n  existing message or a new one. Unpack operations must check the type of the\n  value they unpack against the declared `type_url`.\n- An 'is' operation decides whether an `Any` contains a message of the given\n  type, i.e. whether it can 'unpack' that type.\n\nThe JSON format representation of an `Any` follows one of these cases:\n\n- For types without special-cased JSON encodings, the JSON format\n  representation of the `Any` is the same as that of the message, with an\n  additional `@type` field which contains the type URL.\n- For types with special-cased JSON encodings (typically called 'well-known'\n  types, listed in https://protobuf.dev/programming-guides/json/#any), the\n  JSON format representation has a key `@type` which contains the type URL\n  and a key `value` which contains the JSON-serialized value.\n\nThe text format representation of an `Any` is like a message with one field\nwhose name is the type URL in brackets. For example, an `Any` containing a\n`foo.Bar` message may be written `[type.googleapis.com/foo.Bar] { a: 2 }`."
     },
     "google.protobuf.NullValue": {
       "type": "string",
@@ -26041,26 +25737,30 @@
         "NULL_VALUE"
       ],
       "default": "NULL_VALUE",
-      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a Value with a `null_value` set\nas a JSON `null` regardless of the integer value, and so will round trip to\na `0` value.\n\n - NULL_VALUE: Null value."
+      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a `Value` with a `null_value`\nset as a JSON `null` regardless of the integer value, and so will round trip\nto a `0` value.\n\n - NULL_VALUE: Null value."
     },
     "google.rpc.Status": {
       "type": "object",
       "properties": {
         "code": {
           "type": "integer",
-          "format": "int32"
+          "format": "int32",
+          "description": "The status code, which should be an enum value of\n[google.rpc.Code][google.rpc.Code]."
         },
         "message": {
-          "type": "string"
+          "type": "string",
+          "description": "A developer-facing error message, which should be in English. Any\nuser-facing error message should be localized and sent in the\n[google.rpc.Status.details][google.rpc.Status.details] field, or localized\nby the client."
         },
         "details": {
           "type": "array",
           "items": {
             "type": "object",
             "$ref": "#/definitions/google.protobuf.Any"
-          }
+          },
+          "description": "A list of messages that carry the error details.  There is a common set of\nmessage types for APIs to use."
         }
-      }
+      },
+      "description": "The `Status` type defines a logical error model that is suitable for\ndifferent programming environments, including REST APIs and RPC APIs. It is\nused by [gRPC](https://github.com/grpc). Each `Status` message contains\nthree pieces of data: error code, error message, and error details.\n\nYou can find out more about this error model and how to work with it in the\n[API Design Guide](https://cloud.google.com/apis/design/errors)."
     }
   },
   "securityDefinitions": {

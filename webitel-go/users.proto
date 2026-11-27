@@ -68,7 +68,8 @@ service Users {
 
     rpc ReadPasswordSettings(GetPasswordSettingsRequest) returns (GetPasswordSettingsResponse) {
         option (google.api.http) = {
-            get: "/users/password/settings"  // Get password validation settings
+            post: "/users/password/settings"  // Get password validation settings
+            body: "*"
         };
     }
 
@@ -157,6 +158,13 @@ message User {
     // When set to true, the user will be required to change their password on next login.
     bool force_password_change = 27;
 
+    // [readonly] call-center team of the agent, linked to this user.
+    // Output only on explicit request: ?fields=team
+    ObjectId team = 28;
+    // [readonly] current call-center agent status, e.g.:
+    // Output only on explicit request: ?fields=status
+    string status = 29;
+
 }
 
 // Input of the User profile for Create/Update operations.
@@ -186,6 +194,8 @@ message InputUser {
     string totp_url = 17; // [readonly][optional] one time password if setting (2fa) is enabled
 
     ObjectId contact = 18; // [optional] contact connected to this user
+
+    int64 deleted_at = 24; // unix; non-zero deactivates the user, zero activates (fields: ["deleted_at"])
 
     // The "chat_name" field is used to store the name displayed externally on the platform.
     // For example, "chat_name" is shown when an agent connects to chats with clients.
@@ -289,21 +299,19 @@ message SearchUsersResponse {
 }
 
 message UpdatePasswordRequest {
-    int64  id = 1;
+    reserved 1, 5, 6;
     string old_password = 2;     // OLD
     string user_password = 3;    // NEW
     string confirm_password = 4; // CONFIRM
-    string username = 5;         // Username (when password expired)
-    string domain = 6;          // Domain name required for user lookup when password expired
+    string password_change_token = 7; // from the /login 412 response, required without a session
 }
 
 message UpdatePasswordResponse {
 }
 
 message GetPasswordSettingsRequest {
-    string password = 1;
-    string username = 2;
-    string domain = 3;
+    reserved 1, 2, 3;
+    string password_change_token = 4; // from the /login 412 response, required without a session
 }
 
 message GetPasswordSettingsResponse {
@@ -311,9 +319,9 @@ message GetPasswordSettingsResponse {
 }
 
 message GeneratePasswordRequest {
+    reserved 2, 3;
     string username = 1; // required to enforce password_contains_login policy
-    string password = 2; // current password, used to authenticate when no session exists
-    string domain = 3;   // domain name, required to authenticate when no session exists
+    string password_change_token = 4; // from the /login 412 response, required without a session
 }
 
 message GeneratePasswordResponse {

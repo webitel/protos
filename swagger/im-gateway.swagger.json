@@ -40,12 +40,16 @@
       "description": "End-User Account Service\n\n--- Notifications --- //\n\n registerDevice \tRegister device to receive PUSH notifications\n unregisterDevice \tDeletes a device by its token, stops sending PUSH-notifications to it.\n getNotifySettings \tGets current notification settings for a given user/group, from all users/all groups.\n updateNotifySettings \tEdits notification settings from a given user/group, from all users/all groups.\n resetNotifySettings \tResets all notification settings from users and groups.\n\n --- Users --- //\n\n users.getFullUser \tReturns extended user info by ID.\n users.getUsers \tReturns basic user info according to their identifiers.\n contacts.resolvePhone \tResolve a phone number to get user info, if their privacy settings allow it."
     },
     {
+      "name": "webitel.im.api.gateway.v1.ThreadTagManagement",
+      "description": "ThreadTagManagement defines the gRPC service for managing tags on threads."
+    },
+    {
       "name": "webitel.im.api.gateway.v1.ThreadManagement",
       "description": "ThreadManagement service provides access to group threads manipulating\nand read-only access for direct threads."
     },
     {
-      "name": "webitel.im.api.gateway.v1.ThreadTagManagement",
-      "description": "ThreadTagManagement defines the gRPC service for managing tags on threads."
+      "name": "webitel.im.api.gateway.v1.ThreadPreviewService",
+      "description": "ThreadPreviewService grants a contact a time-limited, read-only look at a thread\nwithout making them a member. Trusted inter-service callers only.\nThe initiator is derived from the caller's identity and is never taken from the request."
     },
     {
       "name": "webitel.im.api.gateway.v1.Updates",
@@ -166,6 +170,10 @@
       "description": "MessageStatus is an internal service-to-service API for reporting\nper-recipient message delivery confirmations. Called by im-delivery\n(stream ACKs, pushes) and im-providers (provider webhooks receipts).\n\nAll RPCs accept batches and are idempotent: status transitions are\nmonotonic (SENT -\u003e DELIVERED -\u003e READ; FAILED only from SENT, and may be\nsuperseded by a later DELIVERED), so duplicate and out-of-order receipts\nare safely ignored."
     },
     {
+      "name": "webitel.im.service.thread.v1.ThreadPreviewService",
+      "description": "ThreadPreviewService grants a contact a time-limited, read-only look at a thread\n(history, revisions, members, variables) without making them a member: no system\nmessage, no member.joined, no delivery, no unread counters, no bot handover.\nTrusted orchestrator calls only: the initiator's role in the thread is not checked,\nit is stored for audit."
+    },
+    {
       "name": "webitel.im.service.thread.v1.ThreadTagManagement"
     },
     {
@@ -225,7 +233,7 @@
           },
           {
             "name": "types",
-            "description": "Filter by channel type (Telegram, Facebook, etc.)",
+            "description": "Filter by channel type (Telegram, Facebook, etc.)\n\n - PROVIDER_TYPE_VIBER_BM: Viber Business Messages (Infobip).",
             "in": "query",
             "required": false,
             "type": "array",
@@ -240,7 +248,8 @@
                 "PROVIDER_TYPE_FACEBOOK",
                 "PROVIDER_TYPE_INSTAGRAM",
                 "PROVIDER_TYPE_WHATSAPP",
-                "PROVIDER_TYPE_CUSTOM"
+                "PROVIDER_TYPE_CUSTOM",
+                "PROVIDER_TYPE_VIBER_BM"
               ]
             },
             "collectionFormat": "multi"
@@ -265,6 +274,14 @@
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "domain_id",
+            "description": "Domain to list gates of. Required for service (mTLS) callers, which carry\nno user identity; ignored for user callers, whose own domain is used.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
           }
         ],
         "tags": [
@@ -3079,6 +3096,17 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "ids",
+            "description": "Filter by contact IDs.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -3516,6 +3544,13 @@
             "type": "boolean"
           },
           {
+            "name": "cursor.around",
+            "description": "Fetch a window centred on the cursor message in a single request,\nignoring `before`. The window holds `size` messages, newest first:\nthe cursor message with up to size - size/2 - 1 older ones, and up to\nsize/2 newer ones. When one side runs short the window is not refilled\nfrom the other. next_cursor / prev_cursor continue the history from the\nwindow's oldest / newest message.\n\nSupported by SearchThreadMessagesHistory only.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
             "name": "size",
             "description": "Maximum number of matches to return.",
             "in": "query",
@@ -3888,6 +3923,35 @@
               "type": "string"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "unread",
+            "description": "Return only threads where the caller has at least one unread message.\nIgnored when false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "tags",
+            "description": "Return only threads the caller has tagged with every one of these tags (AND semantics).\nIgnored when empty.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "exclude_tags",
+            "description": "Exclude threads the caller has tagged with any of these tags.\nIgnored when empty.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -3926,6 +3990,48 @@
         ]
       }
     },
+    "/v1/threads/counters": {
+      "get": {
+        "summary": "Returns the caller's chat counters for the chat panel tabs: every active\nchat, the active chats outside Snoozed, and the snoozed chats.",
+        "operationId": "ThreadManagement_GetCounters",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.GetCountersResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "types",
+            "description": "Count only threads of these kinds. Empty counts every kind.\nUNKNOWN (0) is not allowed.\n\n - UNKNOWN: Unknown or unspecified thread type.\nMust not be used in valid requests.\n - DIRECT: One-to-one private thread between two users.\n - GROUP: Group thread with multiple members.\n - CHANNEL: Channel-style thread (broadcast or topic based communication).",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "UNKNOWN",
+                "DIRECT",
+                "GROUP",
+                "CHANNEL"
+              ]
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadManagement"
+        ]
+      }
+    },
     "/v1/threads/left": {
       "get": {
         "summary": "Search threads that the caller has left from",
@@ -3947,7 +4053,7 @@
         "parameters": [
           {
             "name": "fields",
-            "description": "List of fields that should be returned in the response.\nIf empty, a default set of fields is returned.\nUsed for response optimization.",
+            "description": "List of fields that should be returned in the response.\nIf empty, a default set of fields is returned.\nUsed for response optimization.\nThe default set includes \"channel\" and \"queue\".",
             "in": "query",
             "required": false,
             "type": "array",
@@ -3975,7 +4081,7 @@
           },
           {
             "name": "sort",
-            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"",
+            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nSort-only keys: \"channel_name\", \"queue_name\" (threads without a value sort last).",
             "in": "query",
             "required": false,
             "type": "string"
@@ -3995,6 +4101,17 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "ids",
+            "description": "Filter by thread IDs (the real thread id, see Thread.thread_id).",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -4146,6 +4263,45 @@
         ]
       }
     },
+    "/v1/threads/{thread_id}/crm_contact": {
+      "put": {
+        "summary": "Sets (or clears) the CRM contact selected by the operator for the thread.\nLinking the IM contact to the CRM contact itself is done via the CRM API.",
+        "operationId": "ThreadManagement_SetCrmContact",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.SetCrmContactResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadManagement.SetCrmContactBody"
+            }
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadManagement"
+        ]
+      }
+    },
     "/v1/threads/{thread_id}/left_threads/messages": {
       "get": {
         "summary": "Searches messages grouped by the user's closed membership periods\nwithin a thread. Active memberships are excluded — their\nmessages are available via SearchThreadMessagesHistory.",
@@ -4237,6 +4393,13 @@
             "type": "boolean"
           },
           {
+            "name": "cursor.around",
+            "description": "Fetch a window centred on the cursor message in a single request,\nignoring `before`. The window holds `size` messages, newest first:\nthe cursor message with up to size - size/2 - 1 older ones, and up to\nsize/2 newer ones. When one side runs short the window is not refilled\nfrom the other. next_cursor / prev_cursor continue the history from the\nwindow's oldest / newest message.\n\nSupported by SearchThreadMessagesHistory only.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
             "name": "size",
             "description": "Maximum number of messages to return.",
             "in": "query",
@@ -4318,6 +4481,12 @@
             "name": "member_id",
             "in": "path",
             "required": true,
+            "type": "string"
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
             "type": "string"
           }
         ],
@@ -4434,6 +4603,123 @@
         ]
       }
     },
+    "/v1/threads/{thread_id}/preview": {
+      "post": {
+        "summary": "GivePreview grants (or, while active, extends) a preview.",
+        "operationId": "ThreadPreviewService_GivePreview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.GivePreviewResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadPreviewService.GivePreviewBody"
+            }
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadPreviewService"
+        ]
+      }
+    },
+    "/v1/threads/{thread_id}/preview/remove": {
+      "post": {
+        "summary": "RemoveFromPreview revokes the contact's active preview.",
+        "operationId": "ThreadPreviewService_RemoveFromPreview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.RemoveFromPreviewResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadPreviewService.RemoveFromPreviewBody"
+            }
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadPreviewService"
+        ]
+      }
+    },
+    "/v1/threads/{thread_id}/preview/upgrade": {
+      "post": {
+        "summary": "UpgradePreviewToFullMember atomically revokes the active preview and adds the contact as a full member.",
+        "operationId": "ThreadPreviewService_UpgradePreviewToFullMember",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.UpgradePreviewToFullMemberResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadPreviewService.UpgradePreviewToFullMemberBody"
+            }
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadPreviewService"
+        ]
+      }
+    },
     "/v1/threads/{thread_id}/read": {
       "post": {
         "summary": "Marks the thread as read up to the given message (inclusive): every earlier unread\nmessage of the caller in the thread is covered. Prefer the thread route with up_to_seq;\nthe read horizon only moves forward.",
@@ -4473,6 +4759,66 @@
         ]
       }
     },
+    "/v1/threads/{thread_id}/snooze": {
+      "delete": {
+        "summary": "Unsnooze returns the thread to the caller's Active tab. Succeeds when it is not snoozed.",
+        "operationId": "ThreadTagManagement_Unsnooze",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.RemoveThreadTagResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadTagManagement"
+        ]
+      },
+      "post": {
+        "summary": "Snooze moves the thread to the caller's Snoozed tab. The chat returns to Active on its own\nwhen anyone but the caller writes to it. Succeeds when the thread is already snoozed.",
+        "operationId": "ThreadTagManagement_Snooze",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.ChatTag"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadTagManagement"
+        ]
+      }
+    },
     "/v1/threads/{thread_id}/tags": {
       "post": {
         "summary": "AddTag adds a tag to a thread.",
@@ -4505,6 +4851,43 @@
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadTagManagement.AddTagBody"
             }
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadTagManagement"
+        ]
+      }
+    },
+    "/v1/threads/{thread_id}/tags/{tag}": {
+      "delete": {
+        "summary": "RemoveTagByName removes the caller's tag from a thread by its name. Succeeds when the tag is absent.",
+        "operationId": "ThreadTagManagement_RemoveTagByName",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.RemoveThreadTagResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "type": "string"
           }
         ],
         "tags": [
@@ -4883,6 +5266,13 @@
             "type": "boolean"
           },
           {
+            "name": "cursor.around",
+            "description": "Fetch a window centred on the cursor message in a single request,\nignoring `before`. The window holds `size` messages, newest first:\nthe cursor message with up to size - size/2 - 1 older ones, and up to\nsize/2 newer ones. When one side runs short the window is not refilled\nfrom the other. next_cursor / prev_cursor continue the history from the\nwindow's oldest / newest message.\n\nSupported by SearchThreadMessagesHistory only.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
             "name": "size",
             "description": "Maximum number of messages to return.",
             "in": "query",
@@ -4906,7 +5296,7 @@
           "description": "A URL/resource name that uniquely identifies the type of the serialized\nprotocol buffer message. This string must contain at least\none \"/\" character. The last segment of the URL's path must represent\nthe fully qualified name of the type (as in\n`path/google.protobuf.Duration`). The name should be in a canonical form\n(e.g., leading \".\" is not accepted).\n\nIn practice, teams usually precompile into the binary all types that they\nexpect it to use in the context of Any. However, for URLs which use the\nscheme `http`, `https`, or no scheme, one can optionally set up a type\nserver that maps type URLs to message definitions as follows:\n\n* If no scheme is provided, `https` is assumed.\n* An HTTP GET on the URL must yield a [google.protobuf.Type][]\n  value in binary format, or produce an error.\n* Applications are allowed to cache lookup results based on the\n  URL, or have them precompiled into a binary to avoid any\n  lookup. Therefore, binary compatibility needs to be preserved\n  on changes to types. (Use versioned type names to manage\n  breaking changes.)\n\nNote: this functionality is not currently available in the official\nprotobuf release, and it is not used for type URLs beginning with\ntype.googleapis.com. As of May 2023, there are no widely used type server\nimplementations and no plans to implement one.\n\nSchemes other than `http`, `https` (or the empty scheme) might be\nused with implementation specific semantics."
         }
       },
-      "additionalProperties": {},
+      "additionalProperties": true,
       "description": "`Any` contains an arbitrary serialized protocol buffer message along with a\nURL that describes the type of the serialized message.\n\nProtobuf library provides support to pack/unpack Any values in the form\nof utility functions or additional generated methods of the Any type.\n\nExample 1: Pack and unpack a message in C++.\n\n    Foo foo = ...;\n    Any any;\n    any.PackFrom(foo);\n    ...\n    if (any.UnpackTo(\u0026foo)) {\n      ...\n    }\n\nExample 2: Pack and unpack a message in Java.\n\n    Foo foo = ...;\n    Any any = Any.pack(foo);\n    ...\n    if (any.is(Foo.class)) {\n      foo = any.unpack(Foo.class);\n    }\n    // or ...\n    if (any.isSameTypeAs(Foo.getDefaultInstance())) {\n      foo = any.unpack(Foo.getDefaultInstance());\n    }\n\n Example 3: Pack and unpack a message in Python.\n\n    foo = Foo(...)\n    any = Any()\n    any.Pack(foo)\n    ...\n    if any.Is(Foo.DESCRIPTOR):\n      any.Unpack(foo)\n      ...\n\n Example 4: Pack and unpack a message in Go\n\n     foo := \u0026pb.Foo{...}\n     any, err := anypb.New(foo)\n     if err != nil {\n       ...\n     }\n     ...\n     foo := \u0026pb.Foo{}\n     if err := any.UnmarshalTo(foo); err != nil {\n       ...\n     }\n\nThe pack methods provided by protobuf library will by default use\n'type.googleapis.com/full.type.name' as the type URL and the unpack\nmethods only use the fully qualified type name after the last '/'\nin the type URL, for example \"foo.bar.com/x/y.z\" will yield type\nname \"y.z\".\n\nJSON\n====\nThe JSON representation of an `Any` value uses the regular\nrepresentation of the deserialized, embedded message, with an\nadditional field `@type` which contains the type URL. Example:\n\n    package google.profile;\n    message Person {\n      string first_name = 1;\n      string last_name = 2;\n    }\n\n    {\n      \"@type\": \"type.googleapis.com/google.profile.Person\",\n      \"firstName\": \u003cstring\u003e,\n      \"lastName\": \u003cstring\u003e\n    }\n\nIf the embedded message type is well-known and has a custom JSON\nrepresentation, that representation will be embedded adding a field\n`value` which holds the custom JSON in addition to the `@type`\nfield. Example (for message [google.protobuf.Duration][]):\n\n    {\n      \"@type\": \"type.googleapis.com/google.protobuf.Duration\",\n      \"value\": \"1.212s\"\n    }"
     },
     "google.protobuf.NullValue": {
@@ -5312,6 +5702,14 @@
             "type": "object",
             "$ref": "#/definitions/webitel.im.api.gateway.v1.Via"
           }
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique contact identifier."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number in E.164 format (e.g. +380671234567). Empty if unknown."
         }
       },
       "description": "Contact represents an external messaging identity."
@@ -5414,6 +5812,52 @@
           }
         }
       }
+    },
+    "webitel.im.api.gateway.v1.DeletedMessage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix time in milliseconds when the message was deleted."
+        },
+        "deleted_by": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadMember",
+          "description": "Member who deleted the message, in the same shape as a message's sender."
+        },
+        "replaced_by": {
+          "type": "string",
+          "description": "Id of the message that replaced this one when it was a failed send the\nsender retried. Set: drop the bubble without a \"deleted\" placeholder."
+        }
+      },
+      "description": "DeletedMessage is a message deleted since cursor."
+    },
+    "webitel.im.api.gateway.v1.DeliveryError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "description": "DeliveryError is a delivery failure reported for one recipient.\n\ncode is a stable, channel-independent value for the client to branch on:\n  file_too_large        - an attachment exceeds the channel's size limit\n  file_unavailable      - the channel could not fetch or read an attachment\n  unsupported_media     - the channel does not accept this content/file type\n  recipient_unavailable - the recipient blocked the bot, left, or is unreachable\n  channel_unavailable   - the channel or im-providers could not be reached\n  send_failed           - any other rejection\nmessage is the provider's raw, human-readable detail (not for display logic),\ne.g. {code: \"recipient_unavailable\", message: \"bot was blocked by the user\"}."
+    },
+    "webitel.im.api.gateway.v1.DeliveryFailure": {
+      "type": "object",
+      "properties": {
+        "member": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadMember"
+        },
+        "error": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.DeliveryError"
+        }
+      },
+      "description": "DeliveryFailure is one member a message could not be delivered to."
     },
     "webitel.im.api.gateway.v1.Device": {
       "type": "object",
@@ -5657,6 +6101,24 @@
         }
       }
     },
+    "webitel.im.api.gateway.v1.GetCountersResponse": {
+      "type": "object",
+      "properties": {
+        "all": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadCounters",
+          "description": "Every chat the caller is an active member of: active plus snoozed."
+        },
+        "active": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadCounters",
+          "description": "Chats the caller has not snoozed."
+        },
+        "snoozed": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadCounters",
+          "description": "Chats the caller has snoozed."
+        }
+      },
+      "description": "GetCountersResponse carries the caller's counters per chat folder."
+    },
     "webitel.im.api.gateway.v1.GetMessageRevisionsResponse": {
       "type": "object",
       "properties": {
@@ -5721,6 +6183,14 @@
             "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadUpdates"
           },
           "description": "Only threads that changed."
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.GivePreviewResponse": {
+      "type": "object",
+      "properties": {
+        "preview": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadPreview"
         }
       }
     },
@@ -5835,6 +6305,14 @@
             "$ref": "#/definitions/webitel.im.api.gateway.v1.MessageReaction"
           },
           "description": "Emoji reactions currently held on the message, aggregated per emoji."
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.im.api.gateway.v1.DeliveryFailure"
+          },
+          "description": "Members the message could not be delivered to, with the provider's reason.\nEmpty when it reached everyone; an entry is dropped once a later delivery succeeds."
         }
       },
       "description": "HistoryMessage represents a single message\nin thread history."
@@ -5849,6 +6327,10 @@
         "before": {
           "type": "boolean",
           "description": "Pagination direction flag.\n\nfalse -\u003e fetch messages older than the cursor (scrolling up the chat)\ntrue  -\u003e fetch messages newer than the cursor (moving toward the present)"
+        },
+        "around": {
+          "type": "boolean",
+          "description": "Fetch a window centred on the cursor message in a single request,\nignoring `before`. The window holds `size` messages, newest first:\nthe cursor message with up to size - size/2 - 1 older ones, and up to\nsize/2 newer ones. When one side runs short the window is not refilled\nfrom the other. next_cursor / prev_cursor continue the history from the\nwindow's oldest / newest message.\n\nSupported by SearchThreadMessagesHistory only."
         }
       },
       "description": "HistoryMessageCursorRequest represents a cursor-based pagination request\nfor retrieving messages relative to a specific message ID.\n\nThis request is used in keyset pagination, where the `id` field acts as a\ncursor pointing to a reference message in the history. The server returns\nmessages either before or after this cursor depending on the `before` flag.\n\nPagination semantics:\n  - The `id` must be a valid UUID of an existing message.\n  - The result set is always ordered consistently (e.g., by creation time).\n  - The `before` flag controls the direction of traversal in the message history.\n\nDirection behavior — note the flag reads inverted, because it maps onto the\nkeyset direction over an id-descending order:\n  - before = false:\n      Fetch messages *older* than the given one, walking back into history.\n      This is the direction a chat uses when scrolling up.\n\n  - before = true:\n      Fetch messages *newer* than the given one, moving toward the present.\n      Returns nothing when the cursor is already the newest message.\n\nNotes:\n  - This approach avoids offset-based pagination issues such as skipping\n    or duplicating records when data changes.\n  - Typically used for chat/message history scrolling.\n  - The number of returned messages is controlled separately (e.g., via limit)."
@@ -6346,32 +6828,6 @@
         }
       }
     },
-    "webitel.im.api.gateway.v1.MessageFailure": {
-      "type": "object",
-      "properties": {
-        "message_id": {
-          "type": "string"
-        },
-        "member": {
-          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadMember"
-        },
-        "error": {
-          "$ref": "#/definitions/webitel.im.api.gateway.v1.MessageFailureError"
-        }
-      },
-      "description": "MessageFailure is a message that could not be delivered to a member."
-    },
-    "webitel.im.api.gateway.v1.MessageFailureError": {
-      "type": "object",
-      "properties": {
-        "code": {
-          "type": "string"
-        },
-        "message": {
-          "type": "string"
-        }
-      }
-    },
     "webitel.im.api.gateway.v1.MessageLocation": {
       "type": "object",
       "properties": {
@@ -6530,6 +6986,9 @@
       "type": "object",
       "title": "No Reply ; Error status if failed"
     },
+    "webitel.im.api.gateway.v1.RemoveFromPreviewResponse": {
+      "type": "object"
+    },
     "webitel.im.api.gateway.v1.RemoveMemberResponse": {
       "type": "object"
     },
@@ -6678,7 +7137,7 @@
       "properties": {
         "to": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.Peer",
-          "description": "Recipient of the message."
+          "description": "Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used."
         },
         "name": {
           "type": "string",
@@ -6717,6 +7176,10 @@
         "reply_to_external_id": {
           "type": "string",
           "description": "ID of the message this is a reply to, as reported by the external channel."
+        },
+        "retry_of": {
+          "type": "string",
+          "description": "Id of a message of the caller that failed to reach a recipient, when this\nsend is its retry. The failed message is removed from the history in the\nsame transaction and announced deleted with replaced_by = the new id."
         }
       },
       "description": "SendContactRequest sends contact information."
@@ -6763,6 +7226,10 @@
             "type": "string"
           },
           "description": "Variables seeded onto the thread when this message is the one that creates\nit; ignored on every later message. Providers fill it from the channel's\nfirst-message payload so a flow schema can route on the caller's own data."
+        },
+        "retry_of": {
+          "type": "string",
+          "description": "Id of a message of the caller that failed to reach a recipient, when this\nsend is its retry. The failed message is removed from the history in the\nsame transaction and announced deleted with replaced_by = the new id."
         }
       },
       "description": "Represents a request to send a message with document."
@@ -6784,7 +7251,7 @@
       "properties": {
         "to": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.Peer",
-          "description": "Recipient of the message."
+          "description": "Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used."
         },
         "send_id": {
           "type": "string",
@@ -6835,7 +7302,7 @@
       "properties": {
         "to": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.Peer",
-          "description": "Recipient of the message."
+          "description": "Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used."
         },
         "latitude": {
           "type": "number",
@@ -6880,6 +7347,10 @@
         "reply_to_external_id": {
           "type": "string",
           "description": "ID of the message this is a reply to, as reported by the external channel."
+        },
+        "retry_of": {
+          "type": "string",
+          "description": "Id of a message of the caller that failed to reach a recipient, when this\nsend is its retry. The failed message is removed from the history in the\nsame transaction and announced deleted with replaced_by = the new id."
         }
       },
       "description": "SendLocationRequest sends a geographic location message."
@@ -6934,6 +7405,10 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "retry_of": {
+          "type": "string",
+          "description": "Id of a message of the caller that failed to reach a recipient, when this\nsend is its retry. The failed message is removed from the history in the\nsame transaction and announced deleted with replaced_by = the new id."
         }
       },
       "description": "Represents a request to send a text message."
@@ -6952,6 +7427,14 @@
     },
     "webitel.im.api.gateway.v1.SendTypingResponse": {
       "type": "object"
+    },
+    "webitel.im.api.gateway.v1.SetCrmContactResponse": {
+      "type": "object",
+      "properties": {
+        "crm_contact_id": {
+          "type": "string"
+        }
+      }
     },
     "webitel.im.api.gateway.v1.SetReactionResponse": {
       "type": "object",
@@ -7081,9 +7564,89 @@
         "updates_cursor": {
           "type": "string",
           "description": "The caller's GetUpdates cursor as of this read (set by Get; Search carries it on the response)."
+        },
+        "crm_contact_id": {
+          "type": "string",
+          "description": "Webitel CRM contact selected by an operator for this thread.\nEmpty if no CRM contact has been selected."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.im.api.gateway.v1.ChatTag"
+          },
+          "description": "The caller's own tags on this thread. Empty if the caller hasn't tagged it."
+        },
+        "channel": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadChannel",
+          "description": "Channel the external participant reaches the thread through: a provider\ngate (WhatsApp, Facebook, Viber BM, custom) or a portal / widget\napplication. Unset when it cannot be resolved (e.g. an internal thread).\nSearch sorts by channel.name with the sort-only key \"channel_name\"\n(+channel_name / -channel_name); threads without a gate name sort last."
+        },
+        "queue": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadQueue",
+          "description": "Queue through which the calling participant received the thread. Set by Search; unset when unknown.\nSearch sorts by queue.name with the sort-only key \"queue_name\"."
+        },
+        "thread_id": {
+          "type": "string",
+          "description": "Thread identifier. Set by SearchLeft only, where id is the caller's\nmembership-period id and thread_id is the thread itself. Empty elsewhere: use id."
         }
       },
       "description": "Thread represents a thread (aka chat or conversation) entity."
+    },
+    "webitel.im.api.gateway.v1.ThreadChannel": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadChannelType",
+          "description": "Channel kind; drives the logo shown to the operator."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name: the gate name or the application name."
+        },
+        "address": {
+          "type": "string",
+          "description": "Public address of the channel: the WhatsApp business phone number, the\nFacebook page name, the Viber BM sender name. Empty for portal / widget."
+        },
+        "id": {
+          "type": "string",
+          "description": "Source identifier: the gate id for provider channels, the application\n(client) id for portal / widget channels."
+        }
+      },
+      "description": "ThreadChannel describes the channel a thread came in through."
+    },
+    "webitel.im.api.gateway.v1.ThreadChannelType": {
+      "type": "string",
+      "enum": [
+        "THREAD_CHANNEL_TYPE_UNSPECIFIED",
+        "THREAD_CHANNEL_TYPE_WHATSAPP",
+        "THREAD_CHANNEL_TYPE_FACEBOOK",
+        "THREAD_CHANNEL_TYPE_VIBER_BM",
+        "THREAD_CHANNEL_TYPE_PORTAL",
+        "THREAD_CHANNEL_TYPE_WIDGET",
+        "THREAD_CHANNEL_TYPE_CUSTOM",
+        "THREAD_CHANNEL_TYPE_TELEGRAM_BOT",
+        "THREAD_CHANNEL_TYPE_TELEGRAM_APP",
+        "THREAD_CHANNEL_TYPE_VIBER",
+        "THREAD_CHANNEL_TYPE_INSTAGRAM"
+      ],
+      "default": "THREAD_CHANNEL_TYPE_UNSPECIFIED",
+      "description": "ThreadChannelType is the fixed set of channel kinds a thread can come through."
+    },
+    "webitel.im.api.gateway.v1.ThreadCounters": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of chats in the folder."
+        },
+        "unread_chats": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of chats in the folder with at least one unread message."
+        }
+      },
+      "description": "ThreadCounters is the size of one chat folder."
     },
     "webitel.im.api.gateway.v1.ThreadKind": {
       "type": "string",
@@ -7123,6 +7686,15 @@
     "webitel.im.api.gateway.v1.ThreadManagement.HandBackToBotBody": {
       "type": "object"
     },
+    "webitel.im.api.gateway.v1.ThreadManagement.SetCrmContactBody": {
+      "type": "object",
+      "properties": {
+        "crm_contact_id": {
+          "type": "string",
+          "description": "Webitel CRM contact id. Empty string clears the selection."
+        }
+      }
+    },
     "webitel.im.api.gateway.v1.ThreadManagement.SetVariablesBody": {
       "type": "object",
       "properties": {
@@ -7148,6 +7720,10 @@
         },
         "role": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadRole"
+        },
+        "initiator": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.PeerIdentity",
+          "description": "Member the thread is transferred from. Honored only for trusted service\ncallers (schema/engine); user calls always transfer from the caller."
         }
       }
     },
@@ -7249,6 +7825,83 @@
         }
       }
     },
+    "webitel.im.api.gateway.v1.ThreadPreview": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": "string"
+        },
+        "contact": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.Contact"
+        },
+        "initiator": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.Contact"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds."
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds; the preview stops granting access at this moment."
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.ThreadPreviewService.GivePreviewBody": {
+      "type": "object",
+      "properties": {
+        "contact": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.PeerIdentity",
+          "description": "The contact receiving the preview."
+        },
+        "duration_ms": {
+          "type": "string",
+          "format": "int64",
+          "description": "Preview lifetime from now, in milliseconds."
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.ThreadPreviewService.RemoveFromPreviewBody": {
+      "type": "object",
+      "properties": {
+        "contact": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.PeerIdentity",
+          "description": "The contact whose preview is revoked."
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.ThreadPreviewService.UpgradePreviewToFullMemberBody": {
+      "type": "object",
+      "properties": {
+        "contact": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.PeerIdentity",
+          "description": "The contact to upgrade to a full member."
+        },
+        "role": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadRole"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.ThreadQueue": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Queue id."
+        },
+        "name": {
+          "type": "string",
+          "description": "Queue display name."
+        }
+      },
+      "description": "ThreadQueue is a call_center queue through which an agent received a thread."
+    },
     "webitel.im.api.gateway.v1.ThreadRole": {
       "type": "string",
       "enum": [
@@ -7297,6 +7950,18 @@
         }
       }
     },
+    "webitel.im.api.gateway.v1.ThreadTags": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "ThreadTags is the caller's own tags on a thread."
+    },
     "webitel.im.api.gateway.v1.ThreadUpdates": {
       "type": "object",
       "properties": {
@@ -7313,7 +7978,7 @@
         },
         "dialog": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.Thread",
-          "description": "The thread itself, set when it is new to the caller (created or joined since cursor).\nSame model as the thread list, except last_msg and updates_cursor are never set here."
+          "description": "The thread itself, set when it is new to the caller (created or joined since cursor)\nor when its attributes changed since cursor (e.g. crm_contact_id); replace the cached thread.\nSame model as the thread list, except last_msg and updates_cursor are never set here."
         },
         "top_message": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.UpdatedMessage",
@@ -7331,7 +7996,8 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "Ids of deleted_messages, kept for older clients; prefer deleted_messages."
         },
         "member_changes": {
           "type": "array",
@@ -7348,13 +8014,17 @@
           },
           "description": "Delivery/read horizons in message seq."
         },
-        "failures": {
+        "deleted_messages": {
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/webitel.im.api.gateway.v1.MessageFailure"
+            "$ref": "#/definitions/webitel.im.api.gateway.v1.DeletedMessage"
           },
-          "description": "Messages that failed to reach a member since the cursor."
+          "description": "Messages deleted since cursor, with when and who deleted them; drop them by id."
+        },
+        "tags": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadTags",
+          "description": "The caller's current tags on the thread, set only when they changed since cursor; replace the\ncached ones. Absent means unchanged, empty items means every tag was removed."
         }
       }
     },
@@ -7510,9 +8180,29 @@
             "type": "object",
             "$ref": "#/definitions/webitel.im.api.gateway.v1.MessageReaction"
           }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.im.api.gateway.v1.DeliveryFailure"
+          },
+          "description": "Members the message could not be delivered to, with the provider's reason.\nEmpty when it reached everyone."
+        },
+        "reacted_metadata": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.InteractiveCallback",
+          "description": "The button press on an interactive message; unset until a button is pressed."
         }
       },
       "description": "UpdatedMessage is what a client needs to render or re-render a message bubble."
+    },
+    "webitel.im.api.gateway.v1.UpgradePreviewToFullMemberResponse": {
+      "type": "object",
+      "properties": {
+        "member": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadMember"
+        }
+      }
     },
     "webitel.im.api.gateway.v1.UserAgent": {
       "type": "object",
@@ -8522,10 +9212,12 @@
         "PROVIDER_TYPE_META_APP",
         "PROVIDER_TYPE_FACEBOOK",
         "PROVIDER_TYPE_INSTAGRAM",
-        "PROVIDER_TYPE_WHATSAPP"
+        "PROVIDER_TYPE_WHATSAPP",
+        "PROVIDER_TYPE_CUSTOM",
+        "PROVIDER_TYPE_VIBER_BM"
       ],
       "default": "PROVIDER_TYPE_UNSPECIFIED",
-      "description": "/ ProviderType defines the specific provider or protocol used for messaging."
+      "description": "/ ProviderType defines the specific provider or protocol used for messaging.\n\n - PROVIDER_TYPE_VIBER_BM: Viber Business Messages (Infobip)."
     },
     "webitel.im.api.provider.v1.ProviderUpdateFacebookGateResponse": {
       "type": "object",
@@ -9882,6 +10574,14 @@
         "sender_name": {
           "type": "string",
           "description": "Display name of the operator (or bot) this message is from, when the channel can\nshow a per-message sender. Empty means \"use the gate's own name\"."
+        },
+        "message_id": {
+          "type": "string",
+          "description": "Internal message context for per-recipient delivery status tracking.\n\nInternal message UUID"
+        },
+        "thread_id": {
+          "type": "string",
+          "title": "Internal thread UUID"
         }
       },
       "description": "ProviderSendContactRequest sends a contact card."
@@ -10064,6 +10764,14 @@
         "sender_name": {
           "type": "string",
           "description": "Display name of the operator (or bot) this message is from, when the channel can\nshow a per-message sender. Empty means \"use the gate's own name\"."
+        },
+        "message_id": {
+          "type": "string",
+          "description": "Internal message context for per-recipient delivery status tracking.\n\nInternal message UUID"
+        },
+        "thread_id": {
+          "type": "string",
+          "title": "Internal thread UUID"
         }
       },
       "description": "ProviderSendLocationRequest sends a geographic location."
@@ -10340,6 +11048,10 @@
         "capabilities": {
           "$ref": "#/definitions/webitel.im.provider.v1.ProviderStatusCapabilities",
           "description": "Delivery-status receipts the channel is able to produce; unset when no\nprovider adapter is registered for the channel type."
+        },
+        "address": {
+          "type": "string",
+          "description": "Public address of the channel the gate serves: the WhatsApp business\nphone number, the Facebook page name (page id when the name is unknown),\nthe Viber BM sender name. Empty when the provider has none."
         }
       }
     },
@@ -10379,10 +11091,11 @@
         "PROVIDER_TYPE_FACEBOOK",
         "PROVIDER_TYPE_INSTAGRAM",
         "PROVIDER_TYPE_WHATSAPP",
-        "PROVIDER_TYPE_CUSTOM"
+        "PROVIDER_TYPE_CUSTOM",
+        "PROVIDER_TYPE_VIBER_BM"
       ],
       "default": "PROVIDER_TYPE_UNSPECIFIED",
-      "description": "/ ProviderType defines the specific provider or protocol used for messaging."
+      "description": "/ ProviderType defines the specific provider or protocol used for messaging.\n\n - PROVIDER_TYPE_VIBER_BM: Viber Business Messages (Infobip)."
     },
     "webitel.im.provider.v1.ProviderUpdateCustomGateResponse": {
       "type": "object",
