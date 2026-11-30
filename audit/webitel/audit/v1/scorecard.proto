@@ -1,0 +1,258 @@
+syntax = "proto3";
+
+package webitel.audit.v1;
+
+option go_package = "github.com/webitel/webitel-audit/gen/go/audit/v1;auditv1";
+
+import "buf/validate/validate.proto";
+import "general.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/field_mask.proto";
+import "proto/webitel/option.proto";
+
+// ScorecardService manages audit scorecards (audit forms).
+service ScorecardService {
+  option (option.objclass) = "cc_audit_form";
+  option (option.additional_license) = "QUALITY_AUDITOR";
+
+  rpc CreateScorecard(CreateScorecardRequest) returns (CreateScorecardResponse) {
+    option (google.api.http) = {
+      post: "/v1/audit/scorecards"
+      body: "scorecard"
+    };
+    option (option.access) = ACTION_CREATE;
+  }
+
+  rpc SearchScorecards(SearchScorecardsRequest) returns (SearchScorecardsResponse) {
+    option (google.api.http) = {
+      get: "/v1/audit/scorecards"
+    };
+    option (option.access) = ACTION_READ;
+  }
+
+  rpc ReadScorecard(ReadScorecardRequest) returns (ReadScorecardResponse) {
+    option (google.api.http) = {
+      get: "/v1/audit/scorecards/{id}"
+    };
+    option (option.access) = ACTION_READ;
+  }
+
+  // UpdateScorecard changes the fields listed in update_mask.
+  rpc UpdateScorecard(UpdateScorecardRequest) returns (UpdateScorecardResponse) {
+    option (google.api.http) = {
+      patch: "/v1/audit/scorecards/{id}"
+      body: "scorecard"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // DeleteScorecard deletes the scorecard permanently; refused when it has evaluations.
+  rpc DeleteScorecard(DeleteScorecardRequest) returns (DeleteScorecardResponse) {
+    option (google.api.http) = {
+      delete: "/v1/audit/scorecards/{id}"
+    };
+    option (option.access) = ACTION_DELETE;
+  }
+}
+
+enum InteractionType {
+  INTERACTION_TYPE_UNSPECIFIED = 0;
+  INTERACTION_TYPE_CALL = 1;
+  INTERACTION_TYPE_CHAT = 2;
+  INTERACTION_TYPE_EMAIL = 3;
+}
+
+message Scorecard {
+  // Output only.
+  int64 id = 1;
+  // Output only. Unix ms.
+  int64 created_at = 2;
+  // Output only.
+  general.Lookup created_by = 3;
+  // Output only. Unix ms.
+  int64 updated_at = 4;
+  // Output only.
+  general.Lookup updated_by = 5;
+
+  // 3 to 256 characters.
+  string name = 6 [
+    (buf.validate.field).string = {min_len: 3, max_len: 256},
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  string description = 7 [(buf.validate.field).string.max_len = 516];
+  bool enabled = 8;
+  // Display order; a group holds its criteria.
+  repeated Item items = 9;
+  // On input only id is read.
+  repeated general.Lookup teams = 10;
+  // Output only. False once the scorecard has evaluations: types and items are frozen and it cannot be deleted.
+  bool editable = 11;
+  // At least one on write.
+  repeated InteractionType types = 12 [(buf.validate.field).repeated = {
+    unique: true
+    items: {
+      enum: {defined_only: true, not_in: [0]}
+    }
+  }];
+}
+
+message Item {
+  oneof kind {
+    option (buf.validate.oneof).required = true;
+    Criterion criterion = 1;
+    Group group = 2;
+  }
+}
+
+message Group {
+  // Empty for a new group, the server issues the uuid; the uuid of an existing group otherwise.
+  string id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  // Unique within the scorecard, case-sensitive.
+  string name = 2 [(buf.validate.field).string = {min_len: 1, max_len: 256}];
+  // Groups do not nest.
+  repeated Criterion criteria = 3;
+}
+
+message Criterion {
+  // Empty for a new criterion, the server issues the uuid; the uuid of an existing criterion otherwise.
+  string id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  string text = 2 [(buf.validate.field).string = {min_len: 1, max_len: 2000}];
+  string description = 3 [(buf.validate.field).string.max_len = 10000];
+  // Ignored for Yes: a Yes criterion is never required.
+  bool required = 4;
+  bool allow_na = 5;
+  // 1.00 to 10.00, at most two decimals; always sent, saved as 1 for Yes.
+  double weight = 6 [(buf.validate.field).double = {gte: 1, lte: 10}];
+
+  oneof kind {
+    option (buf.validate.oneof).required = true;
+    Score score = 10;
+    Choice choice = 11;
+    Yes yes = 12;
+  }
+}
+
+message Score {
+  option (buf.validate.message).cel = {
+    id: "score.comment_threshold"
+    message: "comment_threshold must be within the scale"
+    expression: "!has(this.comment_threshold) || (this.comment_threshold >= this.scale.first && this.comment_threshold <= this.scale.last)"
+  };
+
+  // Score scale, both ends inclusive.
+  ScoreRange scale = 1 [(buf.validate.field).required = true];
+  // Comment is required when the score is at or below this value; unset = comment is optional.
+  optional int32 comment_threshold = 2;
+}
+
+message ScoreRange {
+  option (buf.validate.message).cel = {
+    id: "score_range.order"
+    message: "first must not be greater than last"
+    expression: "this.first <= this.last"
+  };
+
+  // -15 to 15.
+  int32 first = 1 [(buf.validate.field).int32 = {gte: -15, lte: 15}];
+  // 0 to 15.
+  int32 last = 2 [(buf.validate.field).int32 = {gte: 0, lte: 15}];
+}
+
+message Choice {
+  option (buf.validate.message).cel = {
+    id: "choice.non_negative_option"
+    message: "at least one option score must be 0 or more"
+    expression: "this.options.exists(o, o.score >= 0.0)"
+  };
+
+  // 1 to 50 options, in display order.
+  repeated Option options = 1 [(buf.validate.field).repeated = {min_items: 1, max_items: 50}];
+}
+
+message Option {
+  // Empty for a new option, the server issues the uuid; the uuid of an existing option otherwise.
+  string id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  string name = 2 [(buf.validate.field).string = {min_len: 1, max_len: 256}];
+  // -15 to 15.
+  float score = 3 [(buf.validate.field).float = {gte: -15, lte: 15}];
+  // Comment is required when this option is picked.
+  bool comment_required = 4;
+}
+
+message Yes {
+  bool critical = 1;
+  // Always true when critical is set.
+  bool comment_required = 2;
+}
+
+message CreateScorecardRequest {
+  Scorecard scorecard = 1 [(buf.validate.field).required = true];
+}
+
+message ReadScorecardRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message UpdateScorecardRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  Scorecard scorecard = 2 [(buf.validate.field).required = true];
+  // Fields of scorecard to change: name, description, enabled, types, teams, items; "*" is all of them.
+  // Required: an empty mask is rejected. A listed field is replaced as sent (an omitted value clears it).
+  google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
+}
+
+message DeleteScorecardRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message CreateScorecardResponse {
+  Scorecard scorecard = 1;
+}
+
+message ReadScorecardResponse {
+  Scorecard scorecard = 1;
+}
+
+message UpdateScorecardResponse {
+  Scorecard scorecard = 1;
+}
+
+message DeleteScorecardResponse {}
+
+message SearchScorecardsRequest {
+  // Page number, starting from 1. Empty returns the first page.
+  int32 page = 1 [(buf.validate.field).int32.gte = 0];
+  // Page size, up to 1000. Empty returns 10 items.
+  int32 size = 2 [(buf.validate.field).int32 = {gte: 0, lte: 1000}];
+
+  // Case-insensitive match of the whole scorecard name or criterion text; "*" matches any characters.
+  string q = 3;
+
+  // Comma-separated: id, name, description, enabled, editable, created_at, updated_at; "-" prefix for descending.
+  // Empty sorts by -created_at.
+  string sort = 4;
+  // "teams" and "items" are returned only when listed; empty returns all except items.
+  repeated string fields = 5;
+
+  repeated int64 ids = 6;
+  repeated int64 team_ids = 7;
+  optional bool enabled = 8;
+  optional bool editable = 9;
+  // Agent's user id: only forms without teams or with a team of this user, those first if sort is empty. 0 = no filter.
+  int64 user_id = 10;
+  repeated InteractionType types = 11 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
+}
+
+message SearchScorecardsResponse {
+  bool next = 1;
+  repeated Scorecard items = 2;
+}

@@ -1,0 +1,581 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "webitel/audit/v1/scorecard.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "ScorecardService",
+      "description": "ScorecardService manages audit scorecards (audit forms)."
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/audit/scorecards": {
+      "get": {
+        "operationId": "SearchScorecards",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.SearchScorecardsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "size",
+            "description": "Page size, up to 1000. Empty returns 10 items.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "q",
+            "description": "Case-insensitive match of the whole scorecard name or criterion text; \"*\" matches any characters.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sort",
+            "description": "Comma-separated: id, name, description, enabled, editable, created_at, updated_at; \"-\" prefix for descending.\nEmpty sorts by -created_at.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "fields",
+            "description": "\"teams\" and \"items\" are returned only when listed; empty returns all except items.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "team_ids",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "editable",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "user_id",
+            "description": "Agent's user id: only forms without teams or with a team of this user, those first if sort is empty. 0 = no filter.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "INTERACTION_TYPE_UNSPECIFIED",
+                "INTERACTION_TYPE_CALL",
+                "INTERACTION_TYPE_CHAT",
+                "INTERACTION_TYPE_EMAIL"
+              ]
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "ScorecardService"
+        ]
+      },
+      "post": {
+        "operationId": "CreateScorecard",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.CreateScorecardResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "scorecard",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+            }
+          }
+        ],
+        "tags": [
+          "ScorecardService"
+        ]
+      }
+    },
+    "/v1/audit/scorecards/{id}": {
+      "get": {
+        "operationId": "ReadScorecard",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.ReadScorecardResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "ScorecardService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteScorecard deletes the scorecard permanently; refused when it has evaluations.",
+        "operationId": "DeleteScorecard",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.DeleteScorecardResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "ScorecardService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateScorecard changes the fields listed in update_mask.",
+        "operationId": "UpdateScorecard",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.UpdateScorecardResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "scorecard",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+            }
+          }
+        ],
+        "tags": [
+          "ScorecardService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "general.Lookup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "google.protobuf.Any": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "google.rpc.Status": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/google.protobuf.Any"
+          }
+        }
+      }
+    },
+    "webitel.audit.v1.Choice": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Option"
+          },
+          "description": "1 to 50 options, in display order."
+        }
+      }
+    },
+    "webitel.audit.v1.CreateScorecardResponse": {
+      "type": "object",
+      "properties": {
+        "scorecard": {
+          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+        }
+      }
+    },
+    "webitel.audit.v1.Criterion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty for a new criterion, the server issues the uuid; the uuid of an existing criterion otherwise."
+        },
+        "text": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Ignored for Yes: a Yes criterion is never required."
+        },
+        "allow_na": {
+          "type": "boolean"
+        },
+        "weight": {
+          "type": "number",
+          "format": "double",
+          "description": "1.00 to 10.00, at most two decimals; always sent, saved as 1 for Yes."
+        },
+        "score": {
+          "$ref": "#/definitions/webitel.audit.v1.Score"
+        },
+        "choice": {
+          "$ref": "#/definitions/webitel.audit.v1.Choice"
+        },
+        "yes": {
+          "$ref": "#/definitions/webitel.audit.v1.Yes"
+        }
+      }
+    },
+    "webitel.audit.v1.DeleteScorecardResponse": {
+      "type": "object"
+    },
+    "webitel.audit.v1.Group": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty for a new group, the server issues the uuid; the uuid of an existing group otherwise."
+        },
+        "name": {
+          "type": "string",
+          "description": "Unique within the scorecard, case-sensitive."
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Criterion"
+          },
+          "description": "Groups do not nest."
+        }
+      }
+    },
+    "webitel.audit.v1.InteractionType": {
+      "type": "string",
+      "enum": [
+        "INTERACTION_TYPE_UNSPECIFIED",
+        "INTERACTION_TYPE_CALL",
+        "INTERACTION_TYPE_CHAT",
+        "INTERACTION_TYPE_EMAIL"
+      ],
+      "default": "INTERACTION_TYPE_UNSPECIFIED"
+    },
+    "webitel.audit.v1.Item": {
+      "type": "object",
+      "properties": {
+        "criterion": {
+          "$ref": "#/definitions/webitel.audit.v1.Criterion"
+        },
+        "group": {
+          "$ref": "#/definitions/webitel.audit.v1.Group"
+        }
+      }
+    },
+    "webitel.audit.v1.Option": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Empty for a new option, the server issues the uuid; the uuid of an existing option otherwise."
+        },
+        "name": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number",
+          "format": "float",
+          "description": "-15 to 15."
+        },
+        "comment_required": {
+          "type": "boolean",
+          "description": "Comment is required when this option is picked."
+        }
+      }
+    },
+    "webitel.audit.v1.ReadScorecardResponse": {
+      "type": "object",
+      "properties": {
+        "scorecard": {
+          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+        }
+      }
+    },
+    "webitel.audit.v1.Score": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "$ref": "#/definitions/webitel.audit.v1.ScoreRange",
+          "description": "Score scale, both ends inclusive."
+        },
+        "comment_threshold": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Comment is required when the score is at or below this value; unset = comment is optional."
+        }
+      }
+    },
+    "webitel.audit.v1.ScoreRange": {
+      "type": "object",
+      "properties": {
+        "first": {
+          "type": "integer",
+          "format": "int32",
+          "description": "-15 to 15."
+        },
+        "last": {
+          "type": "integer",
+          "format": "int32",
+          "description": "0 to 15."
+        }
+      }
+    },
+    "webitel.audit.v1.Scorecard": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms.",
+          "readOnly": true
+        },
+        "created_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms.",
+          "readOnly": true
+        },
+        "updated_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "name": {
+          "type": "string",
+          "description": "3 to 256 characters."
+        },
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Item"
+          },
+          "description": "Display order; a group holds its criteria."
+        },
+        "teams": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/general.Lookup"
+          },
+          "description": "On input only id is read."
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "Output only. False once the scorecard has evaluations: types and items are frozen and it cannot be deleted.",
+          "readOnly": true
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/webitel.audit.v1.InteractionType"
+          },
+          "description": "At least one on write."
+        }
+      }
+    },
+    "webitel.audit.v1.SearchScorecardsResponse": {
+      "type": "object",
+      "properties": {
+        "next": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+          }
+        }
+      }
+    },
+    "webitel.audit.v1.UpdateScorecardResponse": {
+      "type": "object",
+      "properties": {
+        "scorecard": {
+          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+        }
+      }
+    },
+    "webitel.audit.v1.Yes": {
+      "type": "object",
+      "properties": {
+        "critical": {
+          "type": "boolean"
+        },
+        "comment_required": {
+          "type": "boolean",
+          "description": "Always true when critical is set."
+        }
+      }
+    }
+  }
+}
