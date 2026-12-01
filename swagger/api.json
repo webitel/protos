@@ -305,6 +305,73 @@
         }
       }
     },
+    "/agents/{agent_id}/exports/archive/pdfs": {
+      "get": {
+        "tags": [
+          "PdfService"
+        ],
+        "summary": "Streams an agent's completed PDF exports packed into a ZIP archive.\nThe archive is assembled on the fly without creating a temporary file.",
+        "operationId": "DownloadPdfArchive",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Unique identifier of the agent.",
+            "name": "agent_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "description": "Optional storage file IDs of selected PDFs.",
+            "name": "file_ids",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Start of the uploaded_at range (Unix millis).",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "End of the uploaded_at range (Unix millis).",
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.(streaming responses)",
+            "schema": {
+              "type": "object",
+              "title": "Stream result of webitel_media_exporter.DownloadPdfArchiveResponse",
+              "properties": {
+                "error": {
+                  "$ref": "#/definitions/google.rpc.Status"
+                },
+                "result": {
+                  "$ref": "#/definitions/webitel_media_exporter.DownloadPdfArchiveResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/exports/archive/screenrecordings": {
       "get": {
         "tags": [
@@ -992,6 +1059,16 @@
             "collectionFormat": "multi",
             "name": "not_user_id",
             "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "user_deactivated",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "any",
+            "in": "query"
           }
         ],
         "responses": {
@@ -1333,6 +1410,16 @@
             },
             "collectionFormat": "multi",
             "name": "auditor_id",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "user_deactivated",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "any",
             "in": "query"
           }
         ],
@@ -7418,49 +7505,6 @@
       }
     },
     "/call_center/queues/{queue_id}/members/{member_id}/attempts": {
-      "get": {
-        "tags": [
-          "MemberService"
-        ],
-        "summary": "SearchMemberAttempts",
-        "operationId": "SearchMemberAttempts",
-        "parameters": [
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "queue_id",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "member_id",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "domain_id",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.ListMemberAttempt"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        }
-      },
       "post": {
         "tags": [
           "MemberService"
@@ -12073,6 +12117,11 @@
             },
             "collectionFormat": "multi",
             "name": "excluded_queue_types",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "hide_number",
             "in": "query"
           }
         ],
@@ -20425,6 +20474,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -20938,6 +20988,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -21270,6 +21321,44 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "IMClients"
+        ],
+        "summary": "Link an IM-stack contact (im-contact-service UUID) with the Contact.\nIf the IM contact is already linked to another Contact\nwithin the domain, the link is reassigned to this Contact.",
+        "operationId": "LinkIMContact",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "Link contact ID (or etag).",
+            "name": "contact_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/IMClientsLinkIMContactBody"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/contactsIMClient"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        }
       }
     },
     "/contacts/{contact_id}/imclients/{id}": {
@@ -21521,6 +21610,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -21788,6 +21878,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -22219,6 +22310,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -22739,6 +22831,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -23238,6 +23331,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -23906,6 +24000,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -24378,6 +24473,7 @@
             "in": "query"
           },
           {
+            "minItems": 1,
             "uniqueItems": true,
             "type": "array",
             "items": {
@@ -25713,57 +25809,6 @@
         }
       }
     },
-    "/devices/{device.id}/registered": {
-      "get": {
-        "tags": [
-          "Devices"
-        ],
-        "operationId": "ListRegistrations",
-        "parameters": [
-          {
-            "type": "string",
-            "format": "int64",
-            "description": "Object ID",
-            "name": "device.id",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "format": "int64",
-            "description": "Object ID",
-            "name": "user.id",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "description": "Display Name",
-            "name": "user.name",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "description": "Display Name",
-            "name": "device.name",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/apiListRegistrationsResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        }
-      }
-    },
     "/devices/{device.id}/users/audit": {
       "get": {
         "tags": [
@@ -26500,245 +26545,6 @@
         }
       }
     },
-    "/domains": {
-      "get": {
-        "tags": [
-          "Domains"
-        ],
-        "operationId": "SearchDomains",
-        "parameters": [
-          {
-            "type": "string",
-            "description": "like",
-            "name": "domain",
-            "in": "query"
-          },
-          {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "collectionFormat": "multi",
-            "description": "attrs",
-            "name": "fields",
-            "in": "query"
-          },
-          {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "collectionFormat": "multi",
-            "name": "sort",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "size",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/apiSearchDomainsResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Domains"
-        ],
-        "operationId": "CreateDomain",
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/apiCreateDomainRequest"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/apiCreateDomainResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        }
-      }
-    },
-    "/domains/{dc}": {
-      "get": {
-        "tags": [
-          "Domains"
-        ],
-        "operationId": "ReadDomain2",
-        "parameters": [
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "dc",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "name": "domain",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/apiReadDomainResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Domains"
-        ],
-        "operationId": "DeleteDomain2",
-        "parameters": [
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "dc",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "name": "domain",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/apiDeleteDomainResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        }
-      }
-    },
-    "/domains/{domain.dc}": {
-      "put": {
-        "tags": [
-          "Domains"
-        ],
-        "operationId": "UpdateDomain",
-        "parameters": [
-          {
-            "type": "string",
-            "format": "int64",
-            "description": "component",
-            "name": "domain.dc",
-            "in": "path",
-            "required": true
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/DomainsUpdateDomainBody"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/apiUpdateDomainResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "Domains"
-        ],
-        "operationId": "UpdateDomain2",
-        "parameters": [
-          {
-            "type": "string",
-            "format": "int64",
-            "description": "component",
-            "name": "domain.dc",
-            "in": "path",
-            "required": true
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/DomainsUpdateDomainBody"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/apiUpdateDomainResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        }
-      }
-    },
     "/email/profile": {
       "get": {
         "tags": [
@@ -27014,38 +26820,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/engine.LogoutEmailProfileResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        }
-      }
-    },
-    "/email/profile/{id}/test": {
-      "get": {
-        "tags": [
-          "EmailProfileService"
-        ],
-        "summary": "EmailProfile check login",
-        "operationId": "TestEmailProfile",
-        "parameters": [
-          {
-            "type": "integer",
-            "format": "int32",
-            "name": "id",
-            "in": "path",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.TestEmailProfileResponse"
             }
           },
           "default": {
@@ -27432,12 +27206,13 @@
                 "PROVIDER_TYPE_FACEBOOK",
                 "PROVIDER_TYPE_INSTAGRAM",
                 "PROVIDER_TYPE_WHATSAPP",
-                "PROVIDER_TYPE_CUSTOM"
+                "PROVIDER_TYPE_CUSTOM",
+                "PROVIDER_TYPE_VIBER_BM"
               ],
               "type": "string"
             },
             "collectionFormat": "multi",
-            "description": "Filter by channel type (Telegram, Facebook, etc.)",
+            "description": "Filter by channel type (Telegram, Facebook, etc.)\n\n - PROVIDER_TYPE_VIBER_BM: Viber Business Messages (Infobip).",
             "name": "types",
             "in": "query"
           },
@@ -27458,6 +27233,13 @@
             "type": "string",
             "description": "Search query for name or metadata",
             "name": "q",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Domain to list gates of. Required for service (mTLS) callers, which carry\nno user identity; ignored for user callers, whose own domain is used.",
+            "name": "domain_id",
             "in": "query"
           }
         ],
@@ -35124,68 +34906,6 @@
         }
       }
     },
-    "/routing/schema/{schema_id}/versions": {
-      "get": {
-        "tags": [
-          "SchemaVersionService"
-        ],
-        "operationId": "SearchSchemaVersion",
-        "parameters": [
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "schema_id",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "integer",
-            "format": "int32",
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "type": "integer",
-            "format": "int32",
-            "name": "size",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "name": "q",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "name": "sort",
-            "in": "query"
-          },
-          {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "collectionFormat": "multi",
-            "name": "fields",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/engine.SearchSchemaVersionResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/google.rpc.Status"
-            }
-          }
-        }
-      }
-    },
     "/routing/variables": {
       "get": {
         "tags": [
@@ -35482,7 +35202,6 @@
                 "enable_omnichannel",
                 "member_chunk_size",
                 "amd_cancel_not_human",
-                "scheme_version_limit",
                 "enable_2fa",
                 "export_settings",
                 "search_number_length",
@@ -35517,7 +35236,12 @@
                 "block_all_member_numbers_from_list",
                 "login_options",
                 "default_members_filter",
-                "self_assigned_call_sound_notification"
+                "self_assigned_call_sound_notification",
+                "record_all_calls",
+                "auto_deactivation_period",
+                "auto_deletion_period",
+                "max_login_attempts",
+                "block_login_time"
               ],
               "type": "string"
             },
@@ -37139,28 +36863,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/knowledgebaseArticleList"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        }
-      }
-    },
-    "/srvinfo": {
-      "get": {
-        "tags": [
-          "Customers"
-        ],
-        "operationId": "ServerInfo",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/apiServerInfoResponse"
             }
           },
           "default": {
@@ -40833,7 +40535,6 @@
         "operationId": "GetUserSettings",
         "parameters": [
           {
-            "pattern": "[^/]+",
             "type": "string",
             "name": "key",
             "in": "path",
@@ -40864,7 +40565,6 @@
         "operationId": "SetUserSettings",
         "parameters": [
           {
-            "pattern": "[^/]+",
             "type": "string",
             "name": "key",
             "in": "path",
@@ -41400,26 +41100,19 @@
       }
     },
     "/users/password/settings": {
-      "get": {
+      "post": {
         "tags": [
           "Users"
         ],
         "operationId": "ReadPasswordSettings",
         "parameters": [
           {
-            "type": "string",
-            "name": "password",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "name": "username",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "name": "domain",
-            "in": "query"
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/apiGetPasswordSettingsRequest"
+            }
           }
         ],
         "responses": {
@@ -41860,9 +41553,20 @@
                   "title": "[optional] disabled by",
                   "$ref": "#/definitions/apiObjectId"
                 },
+                "expires_at": {
+                  "type": "string",
+                  "format": "int64"
+                },
                 "id": {
                   "type": "string",
                   "title": "tokenKey::token_key"
+                },
+                "notify_users": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "$ref": "#/definitions/apiObjectId"
+                  }
                 },
                 "token": {
                   "type": "string",
@@ -41895,8 +41599,14 @@
           },
           {
             "type": "boolean",
-            "description": "ObjectId user = 1; // [required]\n string usage = 2;  // [optional] usage description\n bool enable = 3;",
             "name": "enable",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "[optional] create-only; server derives token.expires_at",
+            "name": "expiry_days",
             "in": "query"
           }
         ],
@@ -41963,6 +41673,17 @@
                 "deleted_by": {
                   "title": "[optional] disabled by",
                   "$ref": "#/definitions/apiObjectId"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "int64"
+                },
+                "notify_users": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "$ref": "#/definitions/apiObjectId"
+                  }
                 },
                 "token": {
                   "type": "string",
@@ -42070,6 +41791,17 @@
                 "deleted_by": {
                   "title": "[optional] disabled by",
                   "$ref": "#/definitions/apiObjectId"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "int64"
+                },
+                "notify_users": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "$ref": "#/definitions/apiObjectId"
+                  }
                 },
                 "token": {
                   "type": "string",
@@ -42674,6 +42406,16 @@
             "type": "boolean",
             "name": "only_bots",
             "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Filter by contact IDs.",
+            "name": "ids",
+            "in": "query"
           }
         ],
         "responses": {
@@ -42790,10 +42532,14 @@
             "in": "query"
           },
           {
-            "type": "string",
-            "format": "int64",
-            "description": "Space to list within.",
-            "name": "space_id",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "description": "Optional space filter, any of at most 100 spaces.",
+            "name": "space_ids",
             "in": "query"
           },
           {
@@ -42807,16 +42553,19 @@
             "in": "query"
           },
           {
-            "enum": [
-              "ARTICLE_STATE_UNSPECIFIED",
-              "DRAFT",
-              "ACTIVE",
-              "INACTIVE"
-            ],
-            "type": "string",
-            "default": "ARTICLE_STATE_UNSPECIFIED",
-            "description": "Optional state filter.",
-            "name": "state",
+            "type": "array",
+            "items": {
+              "enum": [
+                "ARTICLE_STATE_UNSPECIFIED",
+                "DRAFT",
+                "ACTIVE",
+                "INACTIVE"
+              ],
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Optional state filter, any of the states.",
+            "name": "states",
             "in": "query"
           },
           {
@@ -42858,6 +42607,23 @@
             "description": "How the tag filter combines the tags.\n\n - TAG_MATCH_UNSPECIFIED: Default mode: match articles having ANY listed tag (OR).\n - TAG_MATCH_ALL: Match articles having ALL listed tags (AND).\n - TAG_MATCH_ANY: Match articles having ANY listed tag (OR).",
             "name": "tag_match",
             "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Agent team; its binding limits the spaces listed.",
+            "name": "team_id",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Optional space language filter, at most 50 tags; matches the base\nlanguage of any of them.",
+            "name": "languages",
+            "in": "query"
           }
         ],
         "responses": {
@@ -42883,7 +42649,7 @@
         "operationId": "CreateArticle",
         "parameters": [
           {
-            "description": "Article fields.",
+            "description": "Article fields; the space is required.",
             "name": "input",
             "in": "body",
             "required": true,
@@ -43002,6 +42768,13 @@
             "description": "Page number (1-based).",
             "name": "page",
             "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Agent team; its binding limits the spaces searched.",
+            "name": "team_id",
+            "in": "query"
           }
         ],
         "responses": {
@@ -43059,11 +42832,11 @@
         "tags": [
           "Retrieval"
         ],
-        "summary": "Suggest runs hybrid retrieval with cross-encoder rerank for operator assist.",
+        "summary": "Suggest runs hybrid retrieval with cross-encoder rerank for agent assist.",
         "operationId": "Suggest",
         "parameters": [
           {
-            "description": "SuggestRequest parameters for operator assist.",
+            "description": "SuggestRequest parameters for agent assist.",
             "name": "body",
             "in": "body",
             "required": true,
@@ -43421,6 +43194,13 @@
             "collectionFormat": "multi",
             "description": "Set of fields to return.",
             "name": "fields",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Agent team; an article outside its binding is not found.",
+            "name": "team_id",
             "in": "query"
           }
         ],
@@ -43780,7 +43560,7 @@
         "operationId": "CreateModel",
         "parameters": [
           {
-            "description": "Model fields.",
+            "description": "Model fields; the type is required.",
             "name": "input",
             "in": "body",
             "required": true,
@@ -44045,6 +43825,35 @@
             "description": "Set of fields to return.",
             "name": "fields",
             "in": "query"
+          },
+          {
+            "enum": [
+              "SPACE_STATE_UNSPECIFIED",
+              "SPACE_STATE_ACTIVE",
+              "SPACE_STATE_INACTIVE"
+            ],
+            "type": "string",
+            "default": "SPACE_STATE_UNSPECIFIED",
+            "description": "Optional state filter.\n\n - SPACE_STATE_ACTIVE: Articles of the space are retrievable.\n - SPACE_STATE_INACTIVE: Articles are kept but excluded from search and suggestions.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Optional language filter, at most 50 tags; matches the base language of\nany of them.",
+            "name": "languages",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Agent team; its binding limits the spaces listed.",
+            "name": "team_id",
+            "in": "query"
           }
         ],
         "responses": {
@@ -44070,7 +43879,7 @@
         "operationId": "CreateSpace",
         "parameters": [
           {
-            "description": "Space fields.",
+            "description": "Space fields; language is required.",
             "name": "input",
             "in": "body",
             "required": true,
@@ -44288,6 +44097,13 @@
             "description": "Maximum hierarchy depth to return.",
             "name": "depth_limit",
             "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Maximum number of items, at most 100; 0 returns up to 100.",
+            "name": "size",
+            "in": "query"
           }
         ],
         "responses": {
@@ -44367,6 +44183,13 @@
             "name": "space_id",
             "in": "path",
             "required": true
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Agent team; a space outside its binding returns no nodes.",
+            "name": "team_id",
+            "in": "query"
           }
         ],
         "responses": {
@@ -45096,6 +44919,26 @@
             "description": "Return only threads where the caller has at least one unread message.\nIgnored when false.",
             "name": "unread",
             "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Return only threads the caller has tagged with every one of these tags (AND semantics).\nIgnored when empty.",
+            "name": "tags",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Exclude threads the caller has tagged with any of these tags.\nIgnored when empty.",
+            "name": "exclude_tags",
+            "in": "query"
           }
         ],
         "responses": {
@@ -45145,6 +44988,47 @@
         }
       }
     },
+    "/v1/threads/counters": {
+      "get": {
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadManagement"
+        ],
+        "summary": "Returns the caller's chat counters for the chat panel tabs: every active\nchat, the active chats outside Snoozed, and the snoozed chats.",
+        "operationId": "ThreadManagement_GetCounters",
+        "parameters": [
+          {
+            "type": "array",
+            "items": {
+              "enum": [
+                "UNKNOWN",
+                "DIRECT",
+                "GROUP",
+                "CHANNEL"
+              ],
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Count only threads of these kinds. Empty counts every kind.\nUNKNOWN (0) is not allowed.\n\n - UNKNOWN: Unknown or unspecified thread type.\nMust not be used in valid requests.\n - DIRECT: One-to-one private thread between two users.\n - GROUP: Group thread with multiple members.\n - CHANNEL: Channel-style thread (broadcast or topic based communication).",
+            "name": "types",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.GetCountersResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
     "/v1/threads/left": {
       "get": {
         "tags": [
@@ -45159,7 +45043,7 @@
               "type": "string"
             },
             "collectionFormat": "multi",
-            "description": "List of fields that should be returned in the response.\nIf empty, a default set of fields is returned.\nUsed for response optimization.",
+            "description": "List of fields that should be returned in the response.\nIf empty, a default set of fields is returned.\nUsed for response optimization.\nThe default set includes \"channel\" and \"queue\".",
             "name": "fields",
             "in": "query"
           },
@@ -45181,7 +45065,7 @@
           },
           {
             "type": "string",
-            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"",
+            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nSort-only keys: \"channel_name\", \"queue_name\" (threads without a value sort last).",
             "name": "sort",
             "in": "query"
           },
@@ -45197,6 +45081,16 @@
             "format": "int32",
             "description": "Page number (1-based).",
             "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Filter by thread IDs (the real thread id, see Thread.thread_id).",
+            "name": "ids",
             "in": "query"
           }
         ],
@@ -45348,6 +45242,45 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.TakeOverFromBotResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/threads/{thread_id}/crm_contact": {
+      "put": {
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadManagement"
+        ],
+        "summary": "Sets (or clears) the CRM contact selected by the operator for the thread.\nLinking the IM contact to the CRM contact itself is done via the CRM API.",
+        "operationId": "ThreadManagement_SetCrmContact",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "thread_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadManagement.SetCrmContactBody"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.SetCrmContactResponse"
             }
           },
           "default": {
@@ -45800,6 +45733,66 @@
         }
       }
     },
+    "/v1/threads/{thread_id}/snooze": {
+      "post": {
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadTagManagement"
+        ],
+        "summary": "Snooze moves the thread to the caller's Snoozed tab. The chat returns to Active on its own\nwhen anyone but the caller writes to it. Succeeds when the thread is already snoozed.",
+        "operationId": "ThreadTagManagement_Snooze",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "thread_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.ChatTag"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadTagManagement"
+        ],
+        "summary": "Unsnooze returns the thread to the caller's Active tab. Succeeds when it is not snoozed.",
+        "operationId": "ThreadTagManagement_Unsnooze",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "thread_id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.RemoveThreadTagResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
     "/v1/threads/{thread_id}/tags": {
       "post": {
         "tags": [
@@ -45828,6 +45821,43 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.ChatTag"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/threads/{thread_id}/tags/{tag}": {
+      "delete": {
+        "tags": [
+          "webitel.im.api.gateway.v1.ThreadTagManagement"
+        ],
+        "summary": "RemoveTagByName removes the caller's tag from a thread by its name. Succeeds when the tag is absent.",
+        "operationId": "ThreadTagManagement_RemoveTagByName",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "thread_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "tag",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.RemoveThreadTagResponse"
             }
           },
           "default": {
@@ -46576,9 +46606,52 @@
         "tags": [
           "AgentAbsenceService"
         ],
-        "summary": "Searches absences by filters.",
+        "summary": "Every agent the user has access to, with or without absences, and their absences over a\nperiod. Ordered by name, then by id.",
         "operationId": "AgentAbsenceService_SearchAgentsAbsences",
         "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "date.from",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "The last day, included.",
+            "name": "date.to",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "team_id",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "supervisor_id",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "skill_id",
+            "in": "query"
+          },
           {
             "type": "string",
             "description": "Searches by agent name.",
@@ -46599,6 +46672,7 @@
           },
           {
             "type": "string",
+            "description": "+name when absent.",
             "name": "sort",
             "in": "query"
           },
@@ -46609,15 +46683,6 @@
             },
             "collectionFormat": "multi",
             "name": "fields",
-            "in": "query"
-          },
-          {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "collectionFormat": "multi",
-            "name": "filters",
             "in": "query"
           }
         ],
@@ -46631,10 +46696,11 @@
         }
       },
       "post": {
+        "description": "Refusals: service.request.too_large - more than the limit, sized for a team of 200 agents\nover a month; service.agent.access (403) - no access to an agent.",
         "tags": [
           "AgentAbsenceService"
         ],
-        "summary": "Creates absences for multiple specified agents.",
+        "summary": "Sets absences of several types over ranges of dates for several agents; each day replaces\nthe absence it had. Shifts on those days are deleted as in CreateAgentAbsence: without\ndelete_shifts nothing is written and the refusal lists the shifts of every agent, with it\neverything is written.",
         "operationId": "AgentAbsenceService_CreateAgentsAbsences",
         "parameters": [
           {
@@ -46661,6 +46727,7 @@
         "tags": [
           "AgentWorkingScheduleService"
         ],
+        "summary": "A page of the schedule's agents with their days, and the holidays and working week of the\nschedule's calendar.",
         "operationId": "AgentWorkingScheduleService_SearchAgentsWorkingSchedule",
         "parameters": [
           {
@@ -46679,6 +46746,7 @@
           {
             "type": "string",
             "format": "int64",
+            "description": "The last day, included.",
             "name": "date.to",
             "in": "query"
           },
@@ -46716,6 +46784,19 @@
             "type": "string",
             "name": "q",
             "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "A page of agents, ordered by name and then by id; the filters apply first.",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "name": "size",
+            "in": "query"
           }
         ],
         "responses": {
@@ -46728,9 +46809,11 @@
         }
       },
       "post": {
+        "description": "Refusals of the whole request: storage.shift.refused with violations - a shift overlaps\nanother shift of the agent, or the agent or the date is not of this schedule;\nstorage.working_schedule.archived; service.request.too_large - more than the limit, sized for\na team of 200 agents over a month.",
         "tags": [
           "AgentWorkingScheduleService"
         ],
+        "summary": "Expands a weekly template into shifts for several agents over a range of dates. Days with\nan absence and days another active schedule locks are skipped and returned in skipped; the\nrest is written.",
         "operationId": "AgentWorkingScheduleService_CreateAgentsWorkingScheduleShifts",
         "parameters": [
           {
@@ -46745,6 +46828,7 @@
             "in": "body",
             "required": true,
             "schema": {
+              "description": "A weekly template the server expands into shifts over a range of dates. Hours are\nwall-clock minutes from midnight in the time zone of the schedule's calendar, so a shift\nkeeps its hours across a daylight saving change.",
               "type": "object",
               "properties": {
                 "agents": {
@@ -46755,13 +46839,30 @@
                   }
                 },
                 "date": {
-                  "$ref": "#/definitions/wfmFilterBetween"
+                  "description": "Both ends included.",
+                  "$ref": "#/definitions/wfmDateRange"
                 },
-                "items": {
-                  "description": "Map key is a day of week: 0 - Sunday, ..., 6 - Saturday.",
+                "days": {
+                  "description": "Map key is a day of week: 0 - Sunday, ..., 6 - Saturday. A day missing from the map gets\nno shifts.",
                   "type": "object",
                   "additionalProperties": {
-                    "$ref": "#/definitions/wfmAgentScheduleShift"
+                    "$ref": "#/definitions/wfmShiftTemplateDay"
+                  }
+                },
+                "pauses": {
+                  "description": "Pauses of every day. Each belongs to the range that contains it; a pause outside\nevery range of a day refuses the request.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "$ref": "#/definitions/wfmShiftTemplatePause"
+                  }
+                },
+                "skills": {
+                  "description": "Skills switched on for the time of every shift the request creates. Different\nskills for different ranges take separate requests.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "$ref": "#/definitions/wfmAgentScheduleShiftSkill"
                   }
                 }
               }
@@ -46773,6 +46874,155 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/wfmCreateAgentsWorkingScheduleShiftsResponse"
+            }
+          }
+        }
+      }
+    },
+    "/wfm/agents/working_schedules/{working_schedule_id}/shifts/{id}": {
+      "delete": {
+        "tags": [
+          "AgentWorkingScheduleService"
+        ],
+        "summary": "Deletes a shift with its pauses and skills. Refusals as in UpdateAgentWorkingScheduleShift,\nexcept the shift rules.",
+        "operationId": "AgentWorkingScheduleService_DeleteAgentWorkingScheduleShift",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "working_schedule_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "The etag from a read.",
+            "name": "etag",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmDeleteAgentWorkingScheduleShiftResponse"
+            }
+          }
+        }
+      }
+    },
+    "/wfm/agents/working_schedules/{working_schedule_id}/shifts/{shift.id}": {
+      "put": {
+        "description": "Refusals: storage.shift.version_conflict (409) - the shift changed since the read;\nstorage.shift.refused with violations - the rules of CreateAgentsWorkingScheduleShifts, plus\nan absence or a locked date; storage.working_schedule.archived; dbsql.query.no_rows (404) -\nthe shift is gone.",
+        "tags": [
+          "AgentWorkingScheduleService"
+        ],
+        "summary": "Replaces one shift whole: its time, and the pauses and skills of the request replace the\nexisting ones, so a pause is deleted by sending the shift without it. Needs the etag from a\nread; the response carries the shift with the new etag. Allowed in a draft, pending or\nactive schedule.",
+        "operationId": "AgentWorkingScheduleService_UpdateAgentWorkingScheduleShift",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "working_schedule_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "shift.id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "shift": {
+                  "description": "The shift with its id and the etag from a read. start_at, end_at, pauses and skills are\nwritten; the server sets the rest.",
+                  "type": "object",
+                  "title": "The shift with its id and the etag from a read. start_at, end_at, pauses and skills are\nwritten; the server sets the rest.",
+                  "properties": {
+                    "created_at": {
+                      "type": "string",
+                      "format": "int64"
+                    },
+                    "created_by": {
+                      "$ref": "#/definitions/wfmLookupEntity"
+                    },
+                    "domain_id": {
+                      "type": "string",
+                      "format": "int64"
+                    },
+                    "end_at": {
+                      "type": "string",
+                      "format": "int64"
+                    },
+                    "etag": {
+                      "description": "Version of the shift, returned by every read. Editing and deleting a shift require it.",
+                      "type": "string"
+                    },
+                    "pauses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "$ref": "#/definitions/wfmAgentScheduleShiftPause"
+                      }
+                    },
+                    "planner_run_id": {
+                      "description": "Set by the server for a planner's shift: the planning run that wrote it.",
+                      "type": "string",
+                      "format": "int64"
+                    },
+                    "skills": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "$ref": "#/definitions/wfmAgentScheduleShiftSkill"
+                      }
+                    },
+                    "source": {
+                      "description": "Set by the server.",
+                      "$ref": "#/definitions/wfmShiftSource"
+                    },
+                    "start_at": {
+                      "description": "Epoch milliseconds. The shift ends right before end_at, so the next one can start at end_at.",
+                      "type": "string",
+                      "format": "int64"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "int64"
+                    },
+                    "updated_by": {
+                      "$ref": "#/definitions/wfmLookupEntity"
+                    },
+                    "working_date": {
+                      "description": "Set by the server. The working date, a date as in DateRange: the day the shift starts\non in the time zone of the schedule's calendar, so a night shift belongs to the day it\nstarts. 00:00 UTC of that day, epoch milliseconds.",
+                      "type": "string",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmUpdateAgentWorkingScheduleShiftResponse"
             }
           }
         }
@@ -46839,10 +47089,11 @@
         }
       },
       "post": {
+        "description": "The agent's shifts on that day in a draft, pending or active schedule are deleted only on\nconfirmation. Without delete_shifts the call writes nothing and refuses with\nstorage.absence.shifts_to_delete, listing those shifts as storage.absence.shift violations.\nWith delete_shifts the shifts, their pauses and skills are deleted in the same transaction\nand returned in deleted_shifts. Shifts of an archived schedule stay, next to the absence.\n\nRefusals: service.agent.access (403) - no access to the agent.",
         "tags": [
           "AgentAbsenceService"
         ],
-        "summary": "Creates one-day-absence for one agent.",
+        "summary": "Sets an absence for one day. An agent has one absence a day and a new one replaces the old\none of any type, so adding and changing the type is the same call. Past days are allowed.",
         "operationId": "AgentAbsenceService_CreateAgentAbsence",
         "parameters": [
           {
@@ -46859,6 +47110,10 @@
             "schema": {
               "type": "object",
               "properties": {
+                "delete_shifts": {
+                  "description": "Deletes the agent's shifts on that day, the ones storage.absence.shifts_to_delete listed.",
+                  "type": "boolean"
+                },
                 "item": {
                   "$ref": "#/definitions/wfmAbsence"
                 }
@@ -46912,7 +47167,7 @@
         "tags": [
           "AgentAbsenceService"
         ],
-        "summary": "Deletes agent concrete absence by its id.",
+        "summary": "Deletes an absence by its id; dbsql.query.no_rows (404) if there is none.",
         "operationId": "AgentAbsenceService_DeleteAgentAbsence",
         "parameters": [
           {
@@ -46945,7 +47200,7 @@
         "tags": [
           "AgentAbsenceService"
         ],
-        "summary": "Updates agent concrete absence by its id.",
+        "summary": "Updates an absence by its id, with the result of CreateAgentAbsence. On a day with shifts it\nrefuses with storage.absence.shifts_to_delete and has no confirmation.",
         "operationId": "AgentAbsenceService_UpdateAgentAbsence",
         "parameters": [
           {
@@ -46973,6 +47228,7 @@
                   "type": "object",
                   "properties": {
                     "absent_at": {
+                      "description": "A date as in DateRange: 00:00 UTC of the day, epoch milliseconds.",
                       "type": "string",
                       "format": "int64"
                     },
@@ -47953,6 +48209,7 @@
         "tags": [
           "WorkingScheduleService"
         ],
+        "summary": "Searches schedules, each with its number of agents.",
         "operationId": "WorkingScheduleService_SearchWorkingSchedule",
         "parameters": [
           {
@@ -47974,6 +48231,7 @@
           },
           {
             "type": "string",
+            "description": "States sort as active, pending, draft, archived.",
             "name": "sort",
             "in": "query"
           },
@@ -48000,6 +48258,7 @@
         "tags": [
           "WorkingScheduleService"
         ],
+        "summary": "A new schedule is always a draft, whatever state the request carries. It gets every agent\nof the team the user has access to; agents who join the team later are added by hand.",
         "operationId": "WorkingScheduleService_CreateWorkingSchedule",
         "parameters": [
           {
@@ -48058,6 +48317,7 @@
         "tags": [
           "WorkingScheduleService"
         ],
+        "summary": "Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule\nrefuses with storage.working_schedule.active until its state changes.",
         "operationId": "WorkingScheduleService_DeleteWorkingSchedule",
         "parameters": [
           {
@@ -48083,6 +48343,7 @@
         "tags": [
           "WorkingScheduleService"
         ],
+        "summary": "Adds agents from any team, each once: an agent already in the schedule is skipped. The\nresponse lists the added ones, with names.",
         "operationId": "WorkingScheduleService_UpdateWorkingScheduleAddAgents",
         "parameters": [
           {
@@ -48125,6 +48386,7 @@
         "tags": [
           "WorkingScheduleService"
         ],
+        "summary": "Removes an agent with their shifts in this schedule; absences stay.",
         "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgent",
         "parameters": [
           {
@@ -48152,11 +48414,56 @@
         }
       }
     },
+    "/wfm/lookups/working_schedules/{id}/block_outside_activity": {
+      "patch": {
+        "description": "Refusals: storage.working_schedule.archived; storage.working_schedule.version_conflict\n(409) - the header changed since the read.",
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Switches blocking outside a shift on or off in a draft, pending or active schedule, with the\netag from a read; the response carries the schedule with the new etag. After creation it is\nthe only way to change it. Switched on in an active schedule, it also takes agents who are\nonline outside their shift offline.",
+        "operationId": "WorkingScheduleService_UpdateWorkingScheduleBlockOutsideActivity",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "block_outside_activity": {
+                  "type": "boolean"
+                },
+                "etag": {
+                  "description": "The etag from a read.",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmUpdateWorkingScheduleBlockOutsideActivityResponse"
+            }
+          }
+        }
+      }
+    },
     "/wfm/lookups/working_schedules/{id}/forecast": {
       "get": {
         "tags": [
           "WorkingScheduleService"
         ],
+        "summary": "How many agents each hour of a period needs, from the forecast procedure of the team. The\nprocedure runs on every call and nothing is stored, so edits of the schedule do not change\nthe result. A team without a forecast calculation gets no hours.",
         "operationId": "WorkingScheduleService_ReadWorkingScheduleForecast",
         "parameters": [
           {
@@ -48175,6 +48482,7 @@
           {
             "type": "string",
             "format": "int64",
+            "description": "The last day, included.",
             "name": "date.to",
             "in": "query"
           }
@@ -48189,11 +48497,100 @@
         }
       }
     },
-    "/wfm/lookups/working_schedules/{item.id}": {
-      "put": {
+    "/wfm/lookups/working_schedules/{id}/planned": {
+      "get": {
         "tags": [
           "WorkingScheduleService"
         ],
+        "summary": "How many agents are on a shift and not on a pause, per 15 minutes and per day. It reads\nonly the schedule, so every edit of it changes the result.",
+        "operationId": "WorkingScheduleService_ReadWorkingSchedulePlanned",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "date.from",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "The last day, included.",
+            "name": "date.to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmReadWorkingSchedulePlannedResponse"
+            }
+          }
+        }
+      }
+    },
+    "/wfm/lookups/working_schedules/{id}/state": {
+      "patch": {
+        "description": "Moving to pending or active needs an answer about unplanned days: dates of the period where\nan agent of the schedule has neither a shift nor an absence. Without fill_days_off the call\nrefuses with service.working_schedule.unplanned_days. The days off are written in the same\ntransaction, as absences.\n\nMoving to active first checks the rules and refuses with\nstorage.working_schedule.activation_refused and violations:\nstorage.working_schedule.team_active - the team has another active schedule on overlapping\ndates; storage.shift.locked_date or storage.shift.overlap - an agent works in another active\nschedule on the same date or at the same time. storage.working_schedule.version_conflict\n(409) - the header changed since the read.",
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Moves the schedule to another state, in any order but out of archived, with the etag from\na read; the response carries the schedule with the new etag.",
+        "operationId": "WorkingScheduleService_UpdateWorkingScheduleState",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "etag": {
+                  "description": "The etag from a read.",
+                  "type": "string"
+                },
+                "fill_days_off": {
+                  "description": "The answer about unplanned days: true fills them with days off, holidays and the calendar's\ndays off included; false leaves them empty. Absent, the call refuses if there are any.",
+                  "type": "boolean"
+                },
+                "state": {
+                  "$ref": "#/definitions/wfmWorkingScheduleState"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmUpdateWorkingScheduleStateResponse"
+            }
+          }
+        }
+      }
+    },
+    "/wfm/lookups/working_schedules/{item.id}": {
+      "put": {
+        "description": "Refusals: service.working_schedule.state - not a draft;\nstorage.working_schedule.version_conflict (409) - the header changed since the read.",
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Updates the header of a draft schedule, with the etag from a read; the response carries the\nnew etag. A change of the team rebuilds the schedule: every shift is deleted and the agents\nbecome the new team's agents the user has access to, so agents added by hand leave too. A\nchange of the calendar deletes every shift; a change of the dates deletes the shifts whose\nworking date falls outside the new period. The time scale, the name and Special time skills\nkeep the shifts. block_outside_activity is ignored: only\nUpdateWorkingScheduleBlockOutsideActivity changes it.",
         "operationId": "WorkingScheduleService_UpdateWorkingSchedule",
         "parameters": [
           {
@@ -48221,6 +48618,7 @@
                       }
                     },
                     "block_outside_activity": {
+                      "description": "Off by default. Set on creation; afterwards only UpdateWorkingScheduleBlockOutsideActivity\nchanges it.",
                       "type": "boolean"
                     },
                     "calendar": {
@@ -48245,7 +48643,12 @@
                       "type": "string",
                       "format": "int64"
                     },
+                    "etag": {
+                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
+                      "type": "string"
+                    },
                     "extra_skills": {
+                      "description": "Special time skills; the shape may change to a skill group.",
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -48256,14 +48659,17 @@
                       "type": "string"
                     },
                     "start_date_at": {
+                      "description": "The first and the last day of the schedule, dates as in DateRange: 00:00 UTC of the\nday, epoch milliseconds.",
                       "type": "string",
                       "format": "int64"
                     },
                     "start_time_at": {
+                      "description": "The time scale of the schedule, minutes from midnight in the zone of its calendar. Both\nabsent mean 24 hours; an end before the start crosses midnight. It does not limit shifts.",
                       "type": "string",
                       "format": "int64"
                     },
                     "state": {
+                      "description": "Set by the server: a new schedule is a draft, and only UpdateWorkingScheduleState changes it.",
                       "$ref": "#/definitions/wfmWorkingScheduleState"
                     },
                     "team": {
@@ -48549,6 +48955,7 @@
       "type": "object",
       "properties": {
         "date_from": {
+          "description": "Dates as in DateRange: 00:00 UTC of the day, epoch milliseconds; date_to is included.",
           "type": "string",
           "format": "int64"
         },
@@ -48605,66 +49012,6 @@
         }
       }
     },
-    "DomainsUpdateDomainBody": {
-      "type": "object",
-      "title": "PUT /domain/{domain.dc}",
-      "properties": {
-        "domain": {
-          "type": "object",
-          "properties": {
-            "country": {
-              "type": "string"
-            },
-            "createdAt": {
-              "type": "string",
-              "format": "int64",
-              "title": "unix"
-            },
-            "createdBy": {
-              "type": "string",
-              "title": "user"
-            },
-            "domain": {
-              "type": "string",
-              "title": "FQDN"
-            },
-            "email": {
-              "type": "string"
-            },
-            "locality": {
-              "type": "string"
-            },
-            "organization": {
-              "type": "string"
-            },
-            "postalAddress": {
-              "type": "string"
-            },
-            "postalCode": {
-              "type": "string"
-            },
-            "stateOrProvince": {
-              "type": "string"
-            },
-            "streetAddress": {
-              "type": "string"
-            },
-            "telephoneNumber": {
-              "type": "string"
-            },
-            "updatedAt": {
-              "type": "string",
-              "format": "int64",
-              "title": "unix"
-            },
-            "updatedBy": {
-              "type": "string",
-              "title": "user"
-            }
-          }
-        }
-      }
-    },
     "DynamicConditionsCreateConditionBody": {
       "description": "Request message for creating a new condition.",
       "type": "object",
@@ -48680,6 +49027,19 @@
         "group": {
           "description": "The ID of the static group that should be assigned if the condition is met.",
           "$ref": "#/definitions/webitelContactsLookup"
+        }
+      }
+    },
+    "ExecuteForecastCalculationResponseForecast": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "string",
+          "format": "int64"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -48714,6 +49074,27 @@
     },
     "FormatUnderline": {
       "type": "object"
+    },
+    "IMClientsLinkIMContactBody": {
+      "type": "object",
+      "properties": {
+        "gateway_id": {
+          "description": "App (gateway) the IM contact is connected through. Optional.",
+          "type": "string"
+        },
+        "im_contact_id": {
+          "description": "IM-stack contact ID (UUID) from the im-contact-service. Required.",
+          "type": "string"
+        },
+        "protocol": {
+          "description": "Protocol (provider type) of the IM conversation, e.g. \"telegram\". Required.",
+          "type": "string"
+        },
+        "via": {
+          "description": "[Via] App(-specific) peer(-id) to connect[from] the IM contact. Optional.",
+          "type": "string"
+        }
+      }
     },
     "ImportCSVRequestAction": {
       "type": "string",
@@ -49322,24 +49703,6 @@
         }
       }
     },
-    "apiCreateDomainRequest": {
-      "type": "object",
-      "title": "POST /domains",
-      "properties": {
-        "organization": {
-          "$ref": "#/definitions/apiOrganization"
-        },
-        "password": {
-          "type": "string"
-        },
-        "superuser": {
-          "type": "string"
-        }
-      }
-    },
-    "apiCreateDomainResponse": {
-      "type": "object"
-    },
     "apiCreateRoleRequest": {
       "type": "object",
       "properties": {
@@ -49694,13 +50057,9 @@
     "apiGeneratePasswordRequest": {
       "type": "object",
       "properties": {
-        "domain": {
+        "password_change_token": {
           "type": "string",
-          "title": "domain name, required to authenticate when no session exists"
-        },
-        "password": {
-          "type": "string",
-          "title": "current password, used to authenticate when no session exists"
+          "title": "from the /login 412 response, required without a session"
         },
         "username": {
           "type": "string",
@@ -49730,6 +50089,15 @@
       "properties": {
         "customer": {
           "$ref": "#/definitions/apiCustomer"
+        }
+      }
+    },
+    "apiGetPasswordSettingsRequest": {
+      "type": "object",
+      "properties": {
+        "password_change_token": {
+          "type": "string",
+          "title": "from the /login 412 response, required without a session"
         }
       }
     },
@@ -49793,6 +50161,11 @@
         "contact": {
           "title": "[optional] contact connected to this user",
           "$ref": "#/definitions/apiObjectId"
+        },
+        "deleted_at": {
+          "type": "string",
+          "format": "int64",
+          "title": "unix; non-zero deactivates the user, zero activates (fields: [\"deleted_at\"])"
         },
         "device": {
           "title": "[optional] default device assigned",
@@ -50551,33 +50924,6 @@
         }
       }
     },
-    "apiListRegistrationsResponse": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "title": "registered",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/apiRegistration"
-          }
-        },
-        "next": {
-          "type": "boolean",
-          "title": "search: has {next} page ?"
-        },
-        "page": {
-          "type": "integer",
-          "format": "int32",
-          "title": "select: offset {page}"
-        },
-        "size": {
-          "type": "integer",
-          "format": "int32",
-          "title": "search: limit {size}"
-        }
-      }
-    },
     "apiLoginResponse": {
       "type": "object",
       "properties": {
@@ -50903,7 +51249,7 @@
           "title": "[optional] positive value signify 'active'"
         },
         "presence": {
-          "description": "// FIXME: well-known types ?\r\n repeated Dialog  call = 9;\r\n repeated Sipreg  sip = 9;\r\n repeated Websock wss = 9;",
+          "description": "// FIXME: well-known types ?\n repeated Dialog  call = 9;\n repeated Sipreg  sip = 9;\n repeated Websock wss = 9;",
           "type": "array",
           "title": "detailed: -registered -tracking tuples",
           "items": {
@@ -50998,52 +51344,6 @@
       "properties": {
         "user": {
           "$ref": "#/definitions/apiUser"
-        }
-      }
-    },
-    "apiRegistration": {
-      "type": "object",
-      "title": "REGISTER SIP status",
-      "properties": {
-        "callid": {
-          "type": "string"
-        },
-        "contact": {
-          "type": "string",
-          "title": "binding_uri"
-        },
-        "device": {
-          "$ref": "#/definitions/apiDeviceId"
-        },
-        "expires_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "id": {
-          "type": "string",
-          "format": "int64"
-        },
-        "instance": {
-          "type": "string",
-          "title": "?sip.instance= register contact option"
-        },
-        "received": {
-          "type": "string",
-          "title": "registrant: remote side (proxy)"
-        },
-        "register_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "socket": {
-          "type": "string",
-          "title": "registrar: local side (host) e.g.:"
-        },
-        "user": {
-          "$ref": "#/definitions/apiUserId"
-        },
-        "user_agent": {
-          "type": "string"
         }
       }
     },
@@ -51199,18 +51499,6 @@
           "type": "integer",
           "format": "int32",
           "title": "search: limit {size}"
-        }
-      }
-    },
-    "apiSearchDomainsResponse": {
-      "type": "object",
-      "properties": {
-        "domains": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/apiOrganization"
-          }
         }
       }
     },
@@ -51418,16 +51706,6 @@
         }
       }
     },
-    "apiServerInfoResponse": {
-      "type": "object",
-      "properties": {
-        "key": {
-          "type": "string",
-          "format": "byte",
-          "title": "int64 time = 1; // current timestamp (ms)"
-        }
-      }
-    },
     "apiSetStatusRequest": {
       "type": "object",
       "properties": {
@@ -51494,6 +51772,29 @@
         }
       }
     },
+    "apiTokenExpiryWarning": {
+      "type": "object",
+      "properties": {
+        "days_remaining": {
+          "type": "string",
+          "format": "int64",
+          "title": "Days until token expires"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "int64",
+          "title": "Unix timestamp when token expires"
+        },
+        "token_id": {
+          "type": "string",
+          "title": "Personal access token id"
+        },
+        "usage": {
+          "type": "string",
+          "title": "Token short description (name)"
+        }
+      }
+    },
     "apiUpdateAccessResponseV1": {
       "type": "object",
       "properties": {
@@ -51534,14 +51835,6 @@
         }
       }
     },
-    "apiUpdateDomainResponse": {
-      "type": "object",
-      "properties": {
-        "domain": {
-          "$ref": "#/definitions/apiOrganization"
-        }
-      }
-    },
     "apiUpdatePasswordRequest": {
       "type": "object",
       "properties": {
@@ -51549,25 +51842,17 @@
           "type": "string",
           "title": "CONFIRM"
         },
-        "domain": {
-          "type": "string",
-          "title": "Domain name required for user lookup when password expired"
-        },
-        "id": {
-          "type": "string",
-          "format": "int64"
-        },
         "old_password": {
           "type": "string",
           "title": "OLD"
         },
+        "password_change_token": {
+          "type": "string",
+          "title": "from the /login 412 response, required without a session"
+        },
         "user_password": {
           "type": "string",
           "title": "NEW"
-        },
-        "username": {
-          "type": "string",
-          "title": "Username (when password expired)"
         }
       }
     },
@@ -51749,9 +52034,20 @@
           "title": "[optional] disabled by",
           "$ref": "#/definitions/apiObjectId"
         },
+        "expires_at": {
+          "type": "string",
+          "format": "int64"
+        },
         "id": {
           "type": "string",
           "title": "tokenKey::token_key"
+        },
+        "notify_users": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/apiObjectId"
+          }
         },
         "token": {
           "type": "string",
@@ -51872,7 +52168,9 @@
         "user_warning_id_unspecified",
         "password_expires_soon",
         "license_expires_soon",
-        "license_expired"
+        "license_expired",
+        "token_expires_soon",
+        "token_expired"
       ]
     },
     "apiUserinfo": {
@@ -51980,6 +52278,9 @@
         },
         "password_expiry": {
           "$ref": "#/definitions/apiPasswordExpiryWarning"
+        },
+        "token_expiry": {
+          "$ref": "#/definitions/apiTokenExpiryWarning"
         }
       }
     },
@@ -53034,6 +53335,10 @@
           "description": "The unique ID of the association. Never changes.",
           "type": "string"
         },
+        "im_contact_id": {
+          "description": "IM-stack contact ID (UUID) from the im-contact-service.\nMutually exclusive with .user: a link has either a legacy\nchat client (.user) or an IM-stack contact, never both.",
+          "type": "string"
+        },
         "protocol": {
           "description": "Protocol used to connect the IM client.",
           "type": "string"
@@ -53408,6 +53713,10 @@
         },
         "gateway_id": {
           "description": "App (Text-Gateway) used to connect the IM client.",
+          "type": "string"
+        },
+        "im_contact_id": {
+          "description": "IM-stack contact ID (UUID) from the im-contact-service.\nExactly one of .external_user or .im_contact_id must be set.",
           "type": "string"
         },
         "protocol": {
@@ -55185,6 +55494,9 @@
         "user": {
           "$ref": "#/definitions/engine.Lookup"
         },
+        "user_deactivated": {
+          "type": "boolean"
+        },
         "user_presence_status": {
           "$ref": "#/definitions/engine.Agent.UserPresence"
         }
@@ -56052,6 +56364,9 @@
         "user": {
           "$ref": "#/definitions/engine.Lookup"
         },
+        "user_deactivated": {
+          "type": "boolean"
+        },
         "utilization": {
           "type": "number",
           "format": "float"
@@ -56144,6 +56459,9 @@
         },
         "user": {
           "$ref": "#/definitions/engine.Lookup"
+        },
+        "user_deactivated": {
+          "type": "boolean"
         }
       }
     },
@@ -57021,6 +57339,9 @@
         },
         "rated_user": {
           "$ref": "#/definitions/engine.Lookup"
+        },
+        "rated_user_deactivated": {
+          "type": "boolean"
         },
         "score_optional": {
           "type": "number",
@@ -59200,6 +59521,7 @@
           "type": "string"
         },
         "allow_evaluation": {
+          "description": "True when this leg is in the list of agents that can be scored for the call.",
           "type": "boolean"
         },
         "amd_ai_logs": {
@@ -59282,6 +59604,14 @@
           "type": "integer",
           "format": "int32"
         },
+        "evaluation_agents": {
+          "description": "Agents that can be scored for the call, in bridge order.\nFilled only on a root leg (no parent); empty on child legs.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.HistoryCallEvaluationAgent"
+          }
+        },
         "extension": {
           "type": "string"
         },
@@ -59333,6 +59663,9 @@
           "type": "string"
         },
         "has_children": {
+          "type": "boolean"
+        },
+        "hide_number": {
           "type": "boolean"
         },
         "hold": {
@@ -59389,6 +59722,7 @@
           "format": "int32"
         },
         "rate_id": {
+          "description": "Latest score: on a root leg (no parent) it is the latest score of the whole\ncall including transferred legs; on a child leg it is the score of that leg only.",
           "type": "string",
           "format": "int64"
         },
@@ -59397,6 +59731,14 @@
         },
         "rated_user": {
           "$ref": "#/definitions/engine.Lookup"
+        },
+        "rates": {
+          "description": "All scores, oldest first: of the whole call on a root leg,\nof this leg only on a child leg.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.HistoryCallRate"
+          }
         },
         "reporting_at": {
           "type": "string",
@@ -59603,6 +59945,60 @@
         "sip_id": {
           "type": "string",
           "title": "Унікальний ідентифікатор сесії"
+        }
+      }
+    },
+    "engine.HistoryCallEvaluationAgent": {
+      "description": "HistoryCallEvaluationAgent is an agent that can be scored for a call.",
+      "type": "object",
+      "properties": {
+        "bridged_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "call_id": {
+          "description": "Leg to pass as the call id when scoring this agent.",
+          "type": "string"
+        },
+        "rate_id": {
+          "description": "Latest score of this agent in the call; 0 when not scored yet.",
+          "type": "string",
+          "format": "int64"
+        },
+        "user": {
+          "$ref": "#/definitions/engine.Lookup"
+        }
+      }
+    },
+    "engine.HistoryCallRate": {
+      "description": "HistoryCallRate is one score of a call.",
+      "type": "object",
+      "properties": {
+        "call_id": {
+          "description": "Leg that was scored.",
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "rated_by": {
+          "$ref": "#/definitions/engine.Lookup"
+        },
+        "rated_user": {
+          "$ref": "#/definitions/engine.Lookup"
+        },
+        "score_optional": {
+          "type": "number",
+          "format": "float"
+        },
+        "score_required": {
+          "type": "number",
+          "format": "float"
         }
       }
     },
@@ -60107,21 +60503,6 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/engine.MemberInQueue"
-          }
-        },
-        "next": {
-          "type": "boolean"
-        }
-      }
-    },
-    "engine.ListMemberAttempt": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/engine.MemberAttempt"
           }
         },
         "next": {
@@ -60737,74 +61118,6 @@
         },
         "name": {
           "type": "string"
-        }
-      }
-    },
-    "engine.MemberAttempt": {
-      "type": "object",
-      "properties": {
-        "active": {
-          "type": "boolean"
-        },
-        "agent": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "answered_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "attempts": {
-          "type": "integer",
-          "format": "int32"
-        },
-        "bridged_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "bucket": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "created_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "destination": {
-          "type": "string"
-        },
-        "hangup_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "id": {
-          "type": "string",
-          "format": "int64"
-        },
-        "leg_a_id": {
-          "type": "string"
-        },
-        "leg_b_id": {
-          "type": "string"
-        },
-        "logs": {},
-        "member": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "node": {
-          "type": "string"
-        },
-        "originate_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "resource": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "result": {
-          "type": "string"
-        },
-        "weight": {
-          "type": "integer",
-          "format": "int32"
         }
       }
     },
@@ -63705,35 +64018,6 @@
         "value": {}
       }
     },
-    "engine.SchemaVersion": {
-      "type": "object",
-      "properties": {
-        "created_at": {
-          "type": "string",
-          "format": "int64"
-        },
-        "created_by": {
-          "$ref": "#/definitions/engine.Lookup"
-        },
-        "id": {
-          "type": "string",
-          "format": "int64"
-        },
-        "note": {
-          "type": "string"
-        },
-        "payload": {},
-        "schema": {},
-        "schema_id": {
-          "type": "string",
-          "format": "int64"
-        },
-        "version": {
-          "type": "string",
-          "format": "uint64"
-        }
-      }
-    },
     "engine.SearchHistoryCallRequest": {
       "type": "object",
       "properties": {
@@ -63833,6 +64117,9 @@
           "type": "boolean"
         },
         "has_transfer": {
+          "type": "boolean"
+        },
+        "hide_number": {
           "type": "boolean"
         },
         "id": {
@@ -63981,21 +64268,6 @@
         },
         "next": {
           "description": "Indicates whether another page of results exists.",
-          "type": "boolean"
-        }
-      }
-    },
-    "engine.SearchSchemaVersionResponse": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/engine.SchemaVersion"
-          }
-        },
-        "next": {
           "type": "boolean"
         }
       }
@@ -64236,7 +64508,6 @@
         "enable_omnichannel",
         "member_chunk_size",
         "amd_cancel_not_human",
-        "scheme_version_limit",
         "enable_2fa",
         "export_settings",
         "search_number_length",
@@ -64271,7 +64542,12 @@
         "block_all_member_numbers_from_list",
         "login_options",
         "default_members_filter",
-        "self_assigned_call_sound_notification"
+        "self_assigned_call_sound_notification",
+        "record_all_calls",
+        "auto_deactivation_period",
+        "auto_deletion_period",
+        "max_login_attempts",
+        "block_login_time"
       ]
     },
     "engine.SystemSettingService.PatchSystemSettingBody": {
@@ -64544,14 +64820,6 @@
         },
         "schema": {
           "$ref": "#/definitions/engine.Lookup"
-        }
-      }
-    },
-    "engine.TestEmailProfileResponse": {
-      "type": "object",
-      "properties": {
-        "error": {
-          "type": "string"
         }
       }
     },
@@ -65029,16 +65297,18 @@
       }
     },
     "google.protobuf.Any": {
+      "description": "`Any` contains an arbitrary serialized protocol buffer message along with a\nURL that describes the type of the serialized message.\n\nIn its binary encoding, an `Any` is an ordinary message; but in other wire\nforms like JSON, it has a special encoding. The format of the type URL is\ndescribed on the `type_url` field.\n\nProtobuf APIs provide utilities to interact with `Any` values:\n\n- A 'pack' operation accepts a message and constructs a generic `Any` wrapper\n  around it.\n- An 'unpack' operation reads the content of an `Any` message, either into an\n  existing message or a new one. Unpack operations must check the type of the\n  value they unpack against the declared `type_url`.\n- An 'is' operation decides whether an `Any` contains a message of the given\n  type, i.e. whether it can 'unpack' that type.\n\nThe JSON format representation of an `Any` follows one of these cases:\n\n- For types without special-cased JSON encodings, the JSON format\n  representation of the `Any` is the same as that of the message, with an\n  additional `@type` field which contains the type URL.\n- For types with special-cased JSON encodings (typically called 'well-known'\n  types, listed in https://protobuf.dev/programming-guides/json/#any), the\n  JSON format representation has a key `@type` which contains the type URL\n  and a key `value` which contains the JSON-serialized value.\n\nThe text format representation of an `Any` is like a message with one field\nwhose name is the type URL in brackets. For example, an `Any` containing a\n`foo.Bar` message may be written `[type.googleapis.com/foo.Bar] { a: 2 }`.",
       "type": "object",
       "properties": {
         "@type": {
+          "description": "Identifies the type of the serialized Protobuf message with a URI reference\nconsisting of a prefix ending in a slash and the fully-qualified type name.\n\nExample: type.googleapis.com/google.protobuf.StringValue\n\nThis string must contain at least one `/` character, and the content after\nthe last `/` must be the fully-qualified name of the type in canonical\nform, without a leading dot. Do not write a scheme on these URI references\nso that clients do not attempt to contact them.\n\nThe prefix is arbitrary and Protobuf implementations are expected to\nsimply strip off everything up to and including the last `/` to identify\nthe type. `type.googleapis.com/` is a common default prefix that some\nlegacy implementations require. This prefix does not indicate the origin of\nthe type, and URIs containing it are not expected to respond to any\nrequests.\n\nAll type URL strings must be legal URI references with the additional\nrestriction (for the text format) that the content of the reference\nmust consist only of alphanumeric characters, percent-encoded escapes, and\ncharacters in the following set (not including the outer backticks):\n`/-.~_!$\u0026()*+,;=`. Despite our allowing percent encodings, implementations\nshould not unescape them to prevent confusion with existing parsers. For\nexample, `type.googleapis.com%2FFoo` should be rejected.\n\nIn the original design of `Any`, the possibility of launching a type\nresolution service at these type URLs was considered but Protobuf never\nimplemented one and considers contacting these URLs to be problematic and\na potential security issue. Do not attempt to contact type URLs.",
           "type": "string"
         }
       },
       "additionalProperties": {}
     },
     "google.protobuf.NullValue": {
-      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a Value with a `null_value` set\nas a JSON `null` regardless of the integer value, and so will round trip to\na `0` value.\n\n - NULL_VALUE: Null value.",
+      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a `Value` with a `null_value`\nset as a JSON `null` regardless of the integer value, and so will round trip\nto a `0` value.\n\n - NULL_VALUE: Null value.",
       "type": "string",
       "default": "NULL_VALUE",
       "enum": [
@@ -65046,13 +65316,16 @@
       ]
     },
     "google.rpc.Status": {
+      "description": "The `Status` type defines a logical error model that is suitable for\ndifferent programming environments, including REST APIs and RPC APIs. It is\nused by [gRPC](https://github.com/grpc). Each `Status` message contains\nthree pieces of data: error code, error message, and error details.\n\nYou can find out more about this error model and how to work with it in the\n[API Design Guide](https://cloud.google.com/apis/design/errors).",
       "type": "object",
       "properties": {
         "code": {
+          "description": "The status code, which should be an enum value of\n[google.rpc.Code][google.rpc.Code].",
           "type": "integer",
           "format": "int32"
         },
         "details": {
+          "description": "A list of messages that carry the error details.  There is a common set of\nmessage types for APIs to use.",
           "type": "array",
           "items": {
             "type": "object",
@@ -65060,6 +65333,7 @@
           }
         },
         "message": {
+          "description": "A developer-facing error message, which should be in English. Any\nuser-facing error message should be localized and sent in the\n[google.rpc.Status.details][google.rpc.Status.details] field, or localized\nby the client.",
           "type": "string"
         }
       }
@@ -65837,7 +66111,7 @@
       "additionalProperties": {}
     },
     "protobufNullValue": {
-      "description": "`NullValue` is a singleton enumeration to represent the null value for the\n`Value` type union.\n\nThe JSON representation for `NullValue` is JSON `null`.\n\n - NULL_VALUE: Null value.",
+      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a Value with a `null_value` set\nas a JSON `null` regardless of the integer value, and so will round trip to\na `0` value.\n\n - NULL_VALUE: Null value.",
       "type": "string",
       "default": "NULL_VALUE",
       "enum": [
@@ -72348,6 +72622,10 @@
           "type": "string",
           "format": "int64"
         },
+        "id": {
+          "description": "Unique contact identifier.",
+          "type": "string"
+        },
         "is_bot": {
           "description": "Represents if usere is real person or automatic script.",
           "type": "boolean"
@@ -72365,6 +72643,10 @@
         },
         "name": {
           "description": "Display name of the contact.",
+          "type": "string"
+        },
+        "phone": {
+          "description": "Phone number in E.164 format (e.g. +380671234567). Empty if unknown.",
           "type": "string"
         },
         "sub": {
@@ -72492,8 +72774,30 @@
         }
       }
     },
+    "webitel.im.api.gateway.v1.DeletedMessage": {
+      "description": "DeletedMessage is a message deleted since cursor.",
+      "type": "object",
+      "properties": {
+        "deleted_at": {
+          "description": "Unix time in milliseconds when the message was deleted.",
+          "type": "string",
+          "format": "int64"
+        },
+        "deleted_by": {
+          "description": "Member who deleted the message, in the same shape as a message's sender.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadMember"
+        },
+        "id": {
+          "type": "string"
+        },
+        "replaced_by": {
+          "description": "Id of the message that replaced this one when it was a failed send the\nsender retried. Set: drop the bubble without a \"deleted\" placeholder.",
+          "type": "string"
+        }
+      }
+    },
     "webitel.im.api.gateway.v1.DeliveryError": {
-      "description": "DeliveryError is a provider's delivery failure, e.g. {code: \"403\", message: \"bot was blocked by the user\"}.",
+      "description": "DeliveryError is a delivery failure reported for one recipient.\n\ncode is a stable, channel-independent value for the client to branch on:\n  file_too_large        - an attachment exceeds the channel's size limit\n  file_unavailable      - the channel could not fetch or read an attachment\n  unsupported_media     - the channel does not accept this content/file type\n  recipient_unavailable - the recipient blocked the bot, left, or is unreachable\n  channel_unavailable   - the channel or im-providers could not be reached\n  send_failed           - any other rejection\nmessage is the provider's raw, human-readable detail (not for display logic),\ne.g. {code: \"recipient_unavailable\", message: \"bot was blocked by the user\"}.",
       "type": "object",
       "properties": {
         "code": {
@@ -72755,6 +73059,24 @@
       "properties": {
         "settings": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.ContactSettings"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.GetCountersResponse": {
+      "description": "GetCountersResponse carries the caller's counters per chat folder.",
+      "type": "object",
+      "properties": {
+        "active": {
+          "description": "Chats the caller has not snoozed.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadCounters"
+        },
+        "all": {
+          "description": "Every chat the caller is an active member of: active plus snoozed.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadCounters"
+        },
+        "snoozed": {
+          "description": "Chats the caller has snoozed.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadCounters"
         }
       }
     },
@@ -73806,6 +74128,10 @@
         "reply_to_message_id": {
           "type": "string"
         },
+        "retry_of": {
+          "description": "Id of a message of the caller that failed to reach a recipient, when this\nsend is its retry. The failed message is removed from the history in the\nsame transaction and announced deleted with replaced_by = the new id.",
+          "type": "string"
+        },
         "send_as": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.PeerIdentity"
         },
@@ -73814,7 +74140,7 @@
           "type": "string"
         },
         "to": {
-          "description": "Recipient of the message.",
+          "description": "Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.Peer"
         }
       }
@@ -73844,6 +74170,10 @@
           "type": "string"
         },
         "reply_to_message_id": {
+          "type": "string"
+        },
+        "retry_of": {
+          "description": "Id of a message of the caller that failed to reach a recipient, when this\nsend is its retry. The failed message is removed from the history in the\nsame transaction and announced deleted with replaced_by = the new id.",
           "type": "string"
         },
         "send_as": {
@@ -73901,7 +74231,7 @@
           "type": "string"
         },
         "to": {
-          "description": "Recipient of the message.",
+          "description": "Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.Peer"
         }
       }
@@ -73969,6 +74299,10 @@
         "reply_to_message_id": {
           "type": "string"
         },
+        "retry_of": {
+          "description": "Id of a message of the caller that failed to reach a recipient, when this\nsend is its retry. The failed message is removed from the history in the\nsame transaction and announced deleted with replaced_by = the new id.",
+          "type": "string"
+        },
         "send_as": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.PeerIdentity"
         },
@@ -73977,7 +74311,7 @@
           "type": "string"
         },
         "to": {
-          "description": "Recipient of the message.",
+          "description": "Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.Peer"
         }
       }
@@ -74018,6 +74352,10 @@
           "description": "ID of the message this is a reply to.",
           "type": "string"
         },
+        "retry_of": {
+          "description": "Id of a message of the caller that failed to reach a recipient, when this\nsend is its retry. The failed message is removed from the history in the\nsame transaction and announced deleted with replaced_by = the new id.",
+          "type": "string"
+        },
         "send_as": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.PeerIdentity"
         },
@@ -74050,6 +74388,14 @@
     },
     "webitel.im.api.gateway.v1.SendTypingResponse": {
       "type": "object"
+    },
+    "webitel.im.api.gateway.v1.SetCrmContactResponse": {
+      "type": "object",
+      "properties": {
+        "crm_contact_id": {
+          "type": "string"
+        }
+      }
     },
     "webitel.im.api.gateway.v1.SetReactionResponse": {
       "type": "object",
@@ -74118,10 +74464,18 @@
       "description": "Thread represents a thread (aka chat or conversation) entity.",
       "type": "object",
       "properties": {
+        "channel": {
+          "description": "Channel the external participant reaches the thread through: a provider\ngate (WhatsApp, Facebook, Viber BM, custom) or a portal / widget\napplication. Unset when it cannot be resolved (e.g. an internal thread).\nSearch sorts by channel.name with the sort-only key \"channel_name\"\n(+channel_name / -channel_name); threads without a gate name sort last.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadChannel"
+        },
         "created_at": {
           "description": "Thread creation timestamp (Unix time, milliseconds).",
           "type": "string",
           "format": "int64"
+        },
+        "crm_contact_id": {
+          "description": "Webitel CRM contact selected by an operator for this thread.\nEmpty if no CRM contact has been selected.",
+          "type": "string"
         },
         "description": {
           "description": "Optional thread description.",
@@ -74143,6 +74497,10 @@
             "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadMember"
           }
         },
+        "queue": {
+          "description": "Queue through which the calling participant received the thread. Set by Search; unset when unknown.\nSearch sorts by queue.name with the sort-only key \"queue_name\".",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadQueue"
+        },
         "read_states": {
           "description": "Per-member read horizons (snapshot, matches GetUpdates model).\nClient derives inbox/outbox watermarks: own_last_read = inbox; MIN over others = outbox.",
           "type": "array",
@@ -74157,6 +74515,18 @@
         },
         "subject": {
           "description": "Thread subject or title.",
+          "type": "string"
+        },
+        "tags": {
+          "description": "The caller's own tags on this thread. Empty if the caller hasn't tagged it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.im.api.gateway.v1.ChatTag"
+          }
+        },
+        "thread_id": {
+          "description": "Thread identifier. Set by SearchLeft only, where id is the caller's\nmembership-period id and thread_id is the thread itself. Empty elsewhere: use id.",
           "type": "string"
         },
         "type": {
@@ -74180,6 +74550,62 @@
         "variables": {
           "description": "Optional variables associated with the thread.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadVariables"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.ThreadChannel": {
+      "description": "ThreadChannel describes the channel a thread came in through.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Public address of the channel: the WhatsApp business phone number, the\nFacebook page name, the Viber BM sender name. Empty for portal / widget.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Source identifier: the gate id for provider channels, the application\n(client) id for portal / widget channels.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Display name: the gate name or the application name.",
+          "type": "string"
+        },
+        "type": {
+          "description": "Channel kind; drives the logo shown to the operator.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadChannelType"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.ThreadChannelType": {
+      "description": "ThreadChannelType is the fixed set of channel kinds a thread can come through.",
+      "type": "string",
+      "default": "THREAD_CHANNEL_TYPE_UNSPECIFIED",
+      "enum": [
+        "THREAD_CHANNEL_TYPE_UNSPECIFIED",
+        "THREAD_CHANNEL_TYPE_WHATSAPP",
+        "THREAD_CHANNEL_TYPE_FACEBOOK",
+        "THREAD_CHANNEL_TYPE_VIBER_BM",
+        "THREAD_CHANNEL_TYPE_PORTAL",
+        "THREAD_CHANNEL_TYPE_WIDGET",
+        "THREAD_CHANNEL_TYPE_CUSTOM",
+        "THREAD_CHANNEL_TYPE_TELEGRAM_BOT",
+        "THREAD_CHANNEL_TYPE_TELEGRAM_APP",
+        "THREAD_CHANNEL_TYPE_VIBER",
+        "THREAD_CHANNEL_TYPE_INSTAGRAM"
+      ]
+    },
+    "webitel.im.api.gateway.v1.ThreadCounters": {
+      "description": "ThreadCounters is the size of one chat folder.",
+      "type": "object",
+      "properties": {
+        "total": {
+          "description": "Number of chats in the folder.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "unread_chats": {
+          "description": "Number of chats in the folder with at least one unread message.",
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -74220,6 +74646,15 @@
     },
     "webitel.im.api.gateway.v1.ThreadManagement.HandBackToBotBody": {
       "type": "object"
+    },
+    "webitel.im.api.gateway.v1.ThreadManagement.SetCrmContactBody": {
+      "type": "object",
+      "properties": {
+        "crm_contact_id": {
+          "description": "Webitel CRM contact id. Empty string clears the selection.",
+          "type": "string"
+        }
+      }
     },
     "webitel.im.api.gateway.v1.ThreadManagement.SetVariablesBody": {
       "description": "SetVariablesRequest defines parameters\nfor setting or updating thread variables.",
@@ -74413,6 +74848,21 @@
         }
       }
     },
+    "webitel.im.api.gateway.v1.ThreadQueue": {
+      "description": "ThreadQueue is a call_center queue through which an agent received a thread.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Queue id.",
+          "type": "string",
+          "format": "int64"
+        },
+        "name": {
+          "description": "Queue display name.",
+          "type": "string"
+        }
+      }
+    },
     "webitel.im.api.gateway.v1.ThreadRole": {
       "type": "string",
       "default": "ROLE_UNSPECIFIED",
@@ -74461,17 +74911,38 @@
         }
       }
     },
+    "webitel.im.api.gateway.v1.ThreadTags": {
+      "description": "ThreadTags is the caller's own tags on a thread.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "webitel.im.api.gateway.v1.ThreadUpdates": {
       "type": "object",
       "properties": {
         "deleted_message_ids": {
+          "description": "Ids of deleted_messages, kept for older clients; prefer deleted_messages.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
+        "deleted_messages": {
+          "description": "Messages deleted since cursor, with when and who deleted them; drop them by id.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.im.api.gateway.v1.DeletedMessage"
+          }
+        },
         "dialog": {
-          "description": "The thread itself, set when it is new to the caller (created or joined since cursor).\nSame model as the thread list, except last_msg and updates_cursor are never set here.",
+          "description": "The thread itself, set when it is new to the caller (created or joined since cursor)\nor when its attributes changed since cursor (e.g. crm_contact_id); replace the cached thread.\nSame model as the thread list, except last_msg and updates_cursor are never set here.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.Thread"
         },
         "left": {
@@ -74500,6 +74971,10 @@
             "type": "object",
             "$ref": "#/definitions/webitel.im.api.gateway.v1.MemberReadState"
           }
+        },
+        "tags": {
+          "description": "The caller's current tags on the thread, set only when they changed since cursor; replace the\ncached ones. Absent means unchanged, empty items means every tag was removed.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadTags"
         },
         "thread_id": {
           "type": "string"
@@ -74651,6 +75126,10 @@
         },
         "metadata": {
           "type": "object"
+        },
+        "reacted_metadata": {
+          "description": "The button press on an interactive message; unset until a button is pressed.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.InteractiveCallback"
         },
         "reactions": {
           "type": "array",
@@ -75685,7 +76164,7 @@
       }
     },
     "webitel.im.api.provider.v1.ProviderType": {
-      "description": "/ ProviderType defines the specific provider or protocol used for messaging.",
+      "description": "/ ProviderType defines the specific provider or protocol used for messaging.\n\n - PROVIDER_TYPE_VIBER_BM: Viber Business Messages (Infobip).",
       "type": "string",
       "default": "PROVIDER_TYPE_UNSPECIFIED",
       "enum": [
@@ -75696,7 +76175,9 @@
         "PROVIDER_TYPE_META_APP",
         "PROVIDER_TYPE_FACEBOOK",
         "PROVIDER_TYPE_INSTAGRAM",
-        "PROVIDER_TYPE_WHATSAPP"
+        "PROVIDER_TYPE_WHATSAPP",
+        "PROVIDER_TYPE_CUSTOM",
+        "PROVIDER_TYPE_VIBER_BM"
       ]
     },
     "webitel.im.api.provider.v1.ProviderUpdateFacebookGateResponse": {
@@ -77040,6 +77521,10 @@
         "gate_id": {
           "type": "string"
         },
+        "message_id": {
+          "description": "Internal message context for per-recipient delivery status tracking.\n\nInternal message UUID",
+          "type": "string"
+        },
         "name": {
           "type": "string"
         },
@@ -77052,6 +77537,10 @@
         "sender_name": {
           "description": "Display name of the operator (or bot) this message is from, when the channel can\nshow a per-message sender. Empty means \"use the gate's own name\".",
           "type": "string"
+        },
+        "thread_id": {
+          "type": "string",
+          "title": "Internal thread UUID"
         },
         "type": {
           "$ref": "#/definitions/webitel.im.provider.v1.ProviderType"
@@ -77224,6 +77713,10 @@
           "type": "number",
           "format": "double"
         },
+        "message_id": {
+          "description": "Internal message context for per-recipient delivery status tracking.\n\nInternal message UUID",
+          "type": "string"
+        },
         "name": {
           "type": "string",
           "title": "Optional place name"
@@ -77234,6 +77727,10 @@
         "sender_name": {
           "description": "Display name of the operator (or bot) this message is from, when the channel can\nshow a per-message sender. Empty means \"use the gate's own name\".",
           "type": "string"
+        },
+        "thread_id": {
+          "type": "string",
+          "title": "Internal thread UUID"
         },
         "type": {
           "$ref": "#/definitions/webitel.im.provider.v1.ProviderType"
@@ -77478,6 +77975,10 @@
     "webitel.im.provider.v1.ProviderSummary": {
       "type": "object",
       "properties": {
+        "address": {
+          "description": "Public address of the channel the gate serves: the WhatsApp business\nphone number, the Facebook page name (page id when the name is unknown),\nthe Viber BM sender name. Empty when the provider has none.",
+          "type": "string"
+        },
         "capabilities": {
           "description": "Delivery-status receipts the channel is able to produce; unset when no\nprovider adapter is registered for the channel type.",
           "$ref": "#/definitions/webitel.im.provider.v1.ProviderStatusCapabilities"
@@ -77541,7 +78042,7 @@
       }
     },
     "webitel.im.provider.v1.ProviderType": {
-      "description": "/ ProviderType defines the specific provider or protocol used for messaging.",
+      "description": "/ ProviderType defines the specific provider or protocol used for messaging.\n\n - PROVIDER_TYPE_VIBER_BM: Viber Business Messages (Infobip).",
       "type": "string",
       "default": "PROVIDER_TYPE_UNSPECIFIED",
       "enum": [
@@ -77553,7 +78054,8 @@
         "PROVIDER_TYPE_FACEBOOK",
         "PROVIDER_TYPE_INSTAGRAM",
         "PROVIDER_TYPE_WHATSAPP",
-        "PROVIDER_TYPE_CUSTOM"
+        "PROVIDER_TYPE_CUSTOM",
+        "PROVIDER_TYPE_VIBER_BM"
       ]
     },
     "webitel.im.provider.v1.ProviderUpdateCustomGateResponse": {
@@ -77895,6 +78397,10 @@
           "description": "Concurrency token encoding id and ver.",
           "type": "string"
         },
+        "home": {
+          "description": "Whether the article is the home page of its space.",
+          "type": "boolean"
+        },
         "id": {
           "description": "Unique identifier of the article.",
           "type": "string",
@@ -77903,6 +78409,10 @@
         "index_state": {
           "description": "Indexing state.",
           "$ref": "#/definitions/webitel.kb.IndexState"
+        },
+        "latest": {
+          "description": "Newest saved version, only when requested in fields.",
+          "$ref": "#/definitions/webitel.kb.ArticleVersion"
         },
         "parent_id": {
           "description": "Parent article id; 0 for a top-level article.",
@@ -77954,6 +78464,11 @@
           "description": "Optimistic-lock counter.",
           "type": "integer",
           "format": "int32"
+        },
+        "version_count": {
+          "description": "Number of saved versions, only when requested in fields.",
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -78133,11 +78648,16 @@
       }
     },
     "webitel.kb.Articles.MoveArticleBody": {
-      "description": "MoveArticleRequest reparents an article.",
+      "description": "MoveArticleRequest reparents an article, possibly into another space.",
       "type": "object",
       "properties": {
         "new_parent_id": {
-          "description": "New parent id; 0 to move to top level.",
+          "description": "New parent id; 0 to move to top level. The article moves into the space\nof the parent.",
+          "type": "string",
+          "format": "int64"
+        },
+        "new_space_id": {
+          "description": "Target space id of the same language for a move to top level; 0 keeps\nthe current space. With a new parent it may only repeat its space.",
           "type": "string",
           "format": "int64"
         }
@@ -78199,10 +78719,6 @@
         },
         "title": {
           "description": "Source article title.",
-          "type": "string"
-        },
-        "url": {
-          "description": "Deep link to the source article.",
           "type": "string"
         }
       }
@@ -78373,6 +78889,10 @@
           "description": "Editor document; serialized server-side to markdown/plaintext/tsvector.",
           "type": "object"
         },
+        "home": {
+          "description": "Creates the article as the home page of its space; create only.",
+          "type": "boolean"
+        },
         "parent_id": {
           "description": "Parent article id; 0 for a top-level article.",
           "type": "string",
@@ -78388,7 +78908,7 @@
           "$ref": "#/definitions/webitel.kb.ArticleState"
         },
         "subject": {
-          "description": "Article subject.",
+          "description": "Article subject, at most 255 characters.",
           "type": "string"
         },
         "tags": {
@@ -78460,17 +78980,12 @@
           "type": "string",
           "format": "int64"
         },
-        "home_article_id": {
-          "description": "Article used as the space home page.",
-          "type": "string",
-          "format": "int64"
-        },
         "language": {
           "description": "Space language; immutable after creation.",
           "type": "string"
         },
         "name": {
-          "description": "Human-readable name.",
+          "description": "Human-readable name, at most 255 characters.",
           "type": "string"
         },
         "rerank_enabled": {
@@ -78482,8 +78997,12 @@
           "type": "string",
           "format": "int64"
         },
+        "state": {
+          "description": "Lifecycle state; unspecified keeps the current one, active on create.",
+          "$ref": "#/definitions/webitel.kb.SpaceState"
+        },
         "team_ids": {
-          "description": "Team ids the space is bound to as default operator visibility;\nthe set replaces the current binding, empty removes it.",
+          "description": "Team ids the space is bound to as default agent visibility;\nthe set replaces the current binding, empty removes it.",
           "type": "array",
           "items": {
             "type": "string",
@@ -78491,7 +79010,7 @@
           }
         },
         "vector_search_enabled": {
-          "description": "Whether articles are embedded for vector search.",
+          "description": "Whether vector search is on; on when omitted at creation. Without a\nmodel the space is searched by text alone.",
           "type": "boolean"
         }
       }
@@ -78515,7 +79034,7 @@
       "type": "object",
       "properties": {
         "ids": {
-          "description": "Article ids to resolve.",
+          "description": "Article ids to resolve, at most 5000.",
           "type": "array",
           "items": {
             "type": "string",
@@ -78529,6 +79048,11 @@
             "type": "string",
             "format": "int64"
           }
+        },
+        "team_id": {
+          "description": "Agent team; articles outside its binding are left out.",
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -78655,6 +79179,11 @@
           "type": "string",
           "format": "int64"
         },
+        "failed_index_count": {
+          "description": "Number of articles whose indexing failed, only when requested in fields.",
+          "type": "string",
+          "format": "int64"
+        },
         "home_article_id": {
           "description": "Article used as the space home page; 0 if unset.",
           "type": "string",
@@ -78682,13 +79211,17 @@
           "type": "string",
           "format": "int64"
         },
+        "state": {
+          "description": "Lifecycle state.",
+          "$ref": "#/definitions/webitel.kb.SpaceState"
+        },
         "target_embedding_model_id": {
           "description": "Target embedding model id for a pending model migration.",
           "type": "string",
           "format": "int64"
         },
         "teams": {
-          "description": "Teams the space is bound to as default operator visibility;\nempty when no binding is configured.",
+          "description": "Teams the space is bound to as default agent visibility;\nempty when no binding is configured.",
           "type": "array",
           "items": {
             "type": "object",
@@ -78705,7 +79238,7 @@
           "$ref": "#/definitions/general.Lookup"
         },
         "vector_search_enabled": {
-          "description": "Whether articles in this space are embedded for vector search.",
+          "description": "Whether vector search is on. Without a model the space is searched by\ntext alone.",
           "type": "boolean"
         }
       }
@@ -78728,8 +79261,18 @@
         }
       }
     },
+    "webitel.kb.SpaceState": {
+      "description": "Space lifecycle state.\n\n - SPACE_STATE_ACTIVE: Articles of the space are retrievable.\n - SPACE_STATE_INACTIVE: Articles are kept but excluded from search and suggestions.",
+      "type": "string",
+      "default": "SPACE_STATE_UNSPECIFIED",
+      "enum": [
+        "SPACE_STATE_UNSPECIFIED",
+        "SPACE_STATE_ACTIVE",
+        "SPACE_STATE_INACTIVE"
+      ]
+    },
     "webitel.kb.SuggestRequest": {
-      "description": "SuggestRequest parameters for operator assist.",
+      "description": "SuggestRequest parameters for agent assist.",
       "type": "object",
       "properties": {
         "customer_message": {
@@ -78749,7 +79292,7 @@
           }
         },
         "team_id": {
-          "description": "Operator team id (team binding scope).",
+          "description": "Agent team id (team binding scope).",
           "type": "string",
           "format": "int64"
         }
@@ -78822,6 +79365,10 @@
           "type": "string",
           "format": "int64"
         },
+        "state": {
+          "description": "Lifecycle state.",
+          "$ref": "#/definitions/webitel.kb.ArticleState"
+        },
         "subject": {
           "description": "Article subject.",
           "type": "string"
@@ -78837,7 +79384,7 @@
       "type": "object",
       "properties": {
         "notes": {
-          "description": "Optional notes for the new version.",
+          "description": "Notes for the new version, at most 50 characters, not blank.",
           "type": "string"
         }
       }
@@ -79574,6 +80121,16 @@
         }
       }
     },
+    "webitel_media_exporter.DownloadPdfArchiveResponse": {
+      "description": "One frame of a streamed PDF ZIP archive.\nThe archive name is sent through the \"filename\" gRPC response header.",
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "format": "byte"
+        }
+      }
+    },
     "webitel_media_exporter.DownloadScreenrecordingArchiveResponse": {
       "description": "One frame of a streamed ZIP archive.\nThe archive name is sent through the \"filename\" gRPC response header.",
       "type": "object",
@@ -79774,6 +80331,7 @@
       "type": "object",
       "properties": {
         "absent_at": {
+          "description": "A date as in DateRange: 00:00 UTC of the day, epoch milliseconds.",
           "type": "string",
           "format": "int64"
         },
@@ -79833,17 +80391,29 @@
       "type": "object",
       "properties": {
         "absence": {
+          "description": "A day has an absence or shifts, not both.",
           "$ref": "#/definitions/wfmAbsenceType"
         },
+        "absence_id": {
+          "description": "Id of the absence, to delete it.",
+          "type": "string",
+          "format": "int64"
+        },
         "date": {
+          "description": "The working date, a date as in DateRange: 00:00 UTC of the day, epoch milliseconds.",
           "type": "string",
           "format": "int64"
         },
         "locked": {
+          "description": "The agent has shifts in another active schedule on this date, so no shift goes here.",
           "type": "boolean"
         },
-        "shift": {
-          "$ref": "#/definitions/wfmAgentScheduleShift"
+        "shifts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmAgentScheduleShift"
+          }
         }
       }
     },
@@ -79861,9 +80431,13 @@
           "type": "string",
           "format": "int64"
         },
-        "end": {
+        "end_at": {
           "type": "string",
           "format": "int64"
+        },
+        "etag": {
+          "description": "Version of the shift, returned by every read. Editing and deleting a shift require it.",
+          "type": "string"
         },
         "id": {
           "type": "string",
@@ -79876,6 +80450,11 @@
             "$ref": "#/definitions/wfmAgentScheduleShiftPause"
           }
         },
+        "planner_run_id": {
+          "description": "Set by the server for a planner's shift: the planning run that wrote it.",
+          "type": "string",
+          "format": "int64"
+        },
         "skills": {
           "type": "array",
           "items": {
@@ -79883,7 +80462,12 @@
             "$ref": "#/definitions/wfmAgentScheduleShiftSkill"
           }
         },
-        "start": {
+        "source": {
+          "description": "Set by the server.",
+          "$ref": "#/definitions/wfmShiftSource"
+        },
+        "start_at": {
+          "description": "Epoch milliseconds. The shift ends right before end_at, so the next one can start at end_at.",
           "type": "string",
           "format": "int64"
         },
@@ -79893,6 +80477,11 @@
         },
         "updated_by": {
           "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "working_date": {
+          "description": "Set by the server. The working date, a date as in DateRange: the day the shift starts\non in the time zone of the schedule's calendar, so a night shift belongs to the day it\nstarts. 00:00 UTC of that day, epoch milliseconds.",
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -79913,7 +80502,7 @@
           "type": "string",
           "format": "int64"
         },
-        "end": {
+        "end_at": {
           "type": "string",
           "format": "int64"
         },
@@ -79921,7 +80510,8 @@
           "type": "string",
           "format": "int64"
         },
-        "start": {
+        "start_at": {
+          "description": "Epoch milliseconds, inside the shift.",
           "type": "string",
           "format": "int64"
         },
@@ -79935,12 +80525,9 @@
       }
     },
     "wfmAgentScheduleShiftSkill": {
+      "description": "AgentScheduleShiftSkill switches a skill the agent already has on or off for the time\nof the shift, with the agent's own capacity (WFM-114).",
       "type": "object",
       "properties": {
-        "capacity": {
-          "type": "string",
-          "format": "int64"
-        },
         "enabled": {
           "type": "boolean"
         },
@@ -79975,9 +80562,43 @@
         }
       }
     },
+    "wfmCalendarDay": {
+      "type": "object",
+      "properties": {
+        "ranges": {
+          "description": "Working hours, wall-clock minutes from midnight in the calendar's zone.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmCalendarRange"
+          }
+        }
+      }
+    },
+    "wfmCalendarRange": {
+      "type": "object",
+      "properties": {
+        "end": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "start": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "wfmCreateAgentAbsenceResponse": {
       "type": "object",
       "properties": {
+        "deleted_shifts": {
+          "description": "The shifts deleted. They can differ from the ones the refusal listed if the schedule\nchanged in between.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmDeletedShift"
+          }
+        },
         "item": {
           "$ref": "#/definitions/wfmAbsence"
         }
@@ -79993,6 +80614,10 @@
             "format": "int64"
           }
         },
+        "delete_shifts": {
+          "description": "As in CreateAgentAbsenceRequest.",
+          "type": "boolean"
+        },
         "items": {
           "type": "array",
           "items": {
@@ -80005,6 +80630,14 @@
     "wfmCreateAgentsAbsencesResponse": {
       "type": "object",
       "properties": {
+        "deleted_shifts": {
+          "description": "As in CreateAgentAbsenceResponse.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmDeletedShift"
+          }
+        },
         "items": {
           "type": "array",
           "items": {
@@ -80022,6 +80655,14 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/wfmAgentWorkingSchedule"
+          }
+        },
+        "skipped": {
+          "description": "Days the request left without shifts, and why: storage.shift.absence, or\nstorage.shift.locked_date with the schedule that holds the date.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmViolation"
           }
         }
       }
@@ -80106,7 +80747,31 @@
         }
       }
     },
+    "wfmDateRange": {
+      "description": "DateRange is an inclusive range of calendar dates. A date anywhere in WFM is a day, not\nan instant: 00:00 UTC of that day in epoch milliseconds, the same for every client\nwhatever its time zone. Any other value is refused, so a local midnight shows up as\nan error instead of a day shifted by the client's offset.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "int64"
+        },
+        "to": {
+          "description": "The last day, included.",
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
     "wfmDeleteAgentAbsenceResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "wfmDeleteAgentWorkingScheduleShiftResponse": {
       "type": "object",
       "properties": {
         "id": {
@@ -80160,6 +80825,36 @@
         }
       }
     },
+    "wfmDeletedShift": {
+      "description": "DeletedShift is a shift an absence deleted.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "date": {
+          "description": "The working date, a date as in DateRange: 00:00 UTC of the day, epoch milliseconds.",
+          "type": "string",
+          "format": "int64"
+        },
+        "end_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "schedule": {
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "start_at": {
+          "description": "Epoch milliseconds.",
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
     "wfmExecuteForecastCalculationResponse": {
       "type": "object",
       "properties": {
@@ -80167,21 +80862,8 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/wfmExecuteForecastCalculationResponseForecast"
+            "$ref": "#/definitions/ExecuteForecastCalculationResponseForecast"
           }
-        }
-      }
-    },
-    "wfmExecuteForecastCalculationResponseForecast": {
-      "type": "object",
-      "properties": {
-        "agents": {
-          "type": "string",
-          "format": "int64"
-        },
-        "timestamp": {
-          "type": "string",
-          "format": "int64"
         }
       }
     },
@@ -80240,10 +80922,31 @@
         }
       }
     },
+    "wfmForecastHour": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "description": "Agents needed.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "date": {
+          "description": "The day of the hour in the zone of the schedule's calendar, a date as in DateRange:\n00:00 UTC of the day, epoch milliseconds.",
+          "type": "string",
+          "format": "int64"
+        },
+        "start_at": {
+          "description": "Start of the hour, epoch milliseconds.",
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
     "wfmHoliday": {
       "type": "object",
       "properties": {
         "date": {
+          "description": "A date as in DateRange: 00:00 UTC of the day, epoch milliseconds.",
           "type": "string",
           "format": "int64"
         },
@@ -80316,6 +81019,34 @@
         }
       }
     },
+    "wfmPlannedDay": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "date": {
+          "description": "A date as in DateRange: 00:00 UTC of the day, epoch milliseconds.",
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "wfmPlannedSlot": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "start_at": {
+          "description": "Start of the slot, epoch milliseconds.",
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
     "wfmReadAgentAbsenceResponse": {
       "type": "object",
       "properties": {
@@ -80368,9 +81099,31 @@
       "type": "object",
       "properties": {
         "items": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/definitions/wfmWorkingScheduleForecast"
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmForecastHour"
+          }
+        }
+      }
+    },
+    "wfmReadWorkingSchedulePlannedResponse": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "description": "Days where at least one agent has a shift, by working date.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmPlannedDay"
+          }
+        },
+        "slots": {
+          "description": "15-minute slots where at least one agent is on a shift and not on a pause; a slot missing\nfrom the list has 0. An agent counts as away only when a pause covers the whole slot.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmPlannedSlot"
           }
         }
       }
@@ -80380,6 +81133,22 @@
       "properties": {
         "item": {
           "$ref": "#/definitions/wfmWorkingSchedule"
+        }
+      }
+    },
+    "wfmScheduleCalendar": {
+      "type": "object",
+      "properties": {
+        "time_zone": {
+          "description": "IANA name, such as \"Europe/Kyiv\".",
+          "type": "string"
+        },
+        "week": {
+          "description": "Map key is a day of week as in the Add shifts template: 0 - Sunday, ..., 6 - Saturday.\nEvery day is present; a day without ranges is a day off.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/wfmCalendarDay"
+          }
         }
       }
     },
@@ -80399,6 +81168,7 @@
       "type": "object",
       "properties": {
         "items": {
+          "description": "An agent without absences in the period comes without absences.",
           "type": "array",
           "items": {
             "type": "object",
@@ -80407,12 +81177,21 @@
         },
         "next": {
           "type": "boolean"
+        },
+        "total": {
+          "description": "Agents that match the filters, on all pages.",
+          "type": "string",
+          "format": "int64"
         }
       }
     },
     "wfmSearchAgentsWorkingScheduleResponse": {
       "type": "object",
       "properties": {
+        "calendar": {
+          "description": "The calendar of the schedule, to tell working days from days off and to show\ntimes in its zone.",
+          "$ref": "#/definitions/wfmScheduleCalendar"
+        },
         "holidays": {
           "type": "array",
           "items": {
@@ -80427,7 +81206,11 @@
             "$ref": "#/definitions/wfmAgentWorkingSchedule"
           }
         },
+        "next": {
+          "type": "boolean"
+        },
         "total": {
+          "description": "Agents that match the filters, on all pages; 0 on a page past the last one.",
           "type": "string",
           "format": "int64"
         }
@@ -80508,6 +81291,15 @@
         }
       }
     },
+    "wfmShiftSource": {
+      "type": "string",
+      "default": "SHIFT_SOURCE_UNSPECIFIED",
+      "enum": [
+        "SHIFT_SOURCE_UNSPECIFIED",
+        "SHIFT_SOURCE_MANUAL",
+        "SHIFT_SOURCE_PLANNER"
+      ]
+    },
     "wfmShiftTemplate": {
       "type": "object",
       "properties": {
@@ -80548,6 +81340,52 @@
         }
       }
     },
+    "wfmShiftTemplateDay": {
+      "description": "ShiftTemplateDay holds the shifts of one day of week, several when the agent works\non different skills at different hours.",
+      "type": "object",
+      "properties": {
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmShiftTemplateRange"
+          }
+        }
+      }
+    },
+    "wfmShiftTemplatePause": {
+      "description": "ShiftTemplatePause is a pause of every day at a wall-clock time. In a range that\ncrosses midnight, a pause after 00:00 belongs to the shift of the previous day.",
+      "type": "object",
+      "properties": {
+        "cause": {
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "duration": {
+          "description": "Minutes.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "start": {
+          "description": "Minutes from midnight.",
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "wfmShiftTemplateRange": {
+      "description": "ShiftTemplateRange is one shift of a day, in minutes from midnight. An end before the\nstart crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on.",
+      "type": "object",
+      "properties": {
+        "end": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "start": {
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
     "wfmShiftTemplateTime": {
       "type": "object",
       "properties": {
@@ -80574,6 +81412,14 @@
       "properties": {
         "item": {
           "$ref": "#/definitions/wfmAgentWorkingConditions"
+        }
+      }
+    },
+    "wfmUpdateAgentWorkingScheduleShiftResponse": {
+      "type": "object",
+      "properties": {
+        "shift": {
+          "$ref": "#/definitions/wfmAgentScheduleShift"
         }
       }
     },
@@ -80621,6 +81467,14 @@
         }
       }
     },
+    "wfmUpdateWorkingScheduleBlockOutsideActivityResponse": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/definitions/wfmWorkingSchedule"
+        }
+      }
+    },
     "wfmUpdateWorkingScheduleRemoveAgentResponse": {
       "type": "object",
       "properties": {
@@ -80635,6 +81489,57 @@
       "properties": {
         "item": {
           "$ref": "#/definitions/wfmWorkingSchedule"
+        }
+      }
+    },
+    "wfmUpdateWorkingScheduleStateResponse": {
+      "type": "object",
+      "properties": {
+        "filled_days": {
+          "description": "Days filled with days off.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "item": {
+          "$ref": "#/definitions/wfmWorkingSchedule"
+        }
+      }
+    },
+    "wfmViolation": {
+      "description": "A WFM error has the body {\"id\", \"code\", \"status\", \"detail\"}. Errors are told apart by id, not\nby HTTP status: 400 is both a validation error and a business refusal, 409 both a version\nconflict and a duplicate. detail is a fallback text for people; a refusal with violations\nputs JSON there instead: {\"text\": \"...\", \"violations\": [Violation, ...]}, with the field names\nof this API.\n\nCommon to every WFM method: interceptor.validate (400) - an invalid request;\ninterceptor.auth.license and interceptor.auth.permission (403) - no WFM license or no right on\nthe object class; service.agent.access (403) - no access to the agent, never 404;\ndbsql.query.no_rows (404) - the record is gone; storage.working_schedule.archived (400) - a\nwrite to an archived schedule, which is read-only. After a version conflict (409) the record\nhas to be read again.",
+      "type": "object",
+      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date",
+      "properties": {
+        "agent": {
+          "description": "Absent when the rule is about the schedule as a whole.",
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "date": {
+          "description": "A date as in DateRange: 00:00 UTC of the day, epoch milliseconds. Absent when the rule is\nabout the schedule as a whole.",
+          "type": "string",
+          "format": "int64"
+        },
+        "end_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "reason": {
+          "description": "The reason id, \u003clayer\u003e.\u003centity\u003e.\u003cwhat\u003e.",
+          "type": "string"
+        },
+        "schedule": {
+          "description": "The other schedule the rule is about, if any.",
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "shift_id": {
+          "description": "The existing shift the rule is about, if any: the one an absence deletes, or the one a new\nshift overlaps. Absent when the overlap is between two new shifts of the same request.",
+          "type": "string",
+          "format": "int64"
+        },
+        "start_at": {
+          "description": "Start and end of that shift, epoch milliseconds.",
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -80712,6 +81617,7 @@
           }
         },
         "block_outside_activity": {
+          "description": "Off by default. Set on creation; afterwards only UpdateWorkingScheduleBlockOutsideActivity\nchanges it.",
           "type": "boolean"
         },
         "calendar": {
@@ -80736,7 +81642,12 @@
           "type": "string",
           "format": "int64"
         },
+        "etag": {
+          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
+          "type": "string"
+        },
         "extra_skills": {
+          "description": "Special time skills; the shape may change to a skill group.",
           "type": "array",
           "items": {
             "type": "object",
@@ -80751,14 +81662,17 @@
           "type": "string"
         },
         "start_date_at": {
+          "description": "The first and the last day of the schedule, dates as in DateRange: 00:00 UTC of the\nday, epoch milliseconds.",
           "type": "string",
           "format": "int64"
         },
         "start_time_at": {
+          "description": "The time scale of the schedule, minutes from midnight in the zone of its calendar. Both\nabsent mean 24 hours; an end before the start crosses midnight. It does not limit shifts.",
           "type": "string",
           "format": "int64"
         },
         "state": {
+          "description": "Set by the server: a new schedule is a draft, and only UpdateWorkingScheduleState changes it.",
           "$ref": "#/definitions/wfmWorkingScheduleState"
         },
         "team": {
@@ -80777,39 +81691,14 @@
         }
       }
     },
-    "wfmWorkingScheduleForecast": {
-      "type": "object",
-      "properties": {
-        "forecast": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/wfmWorkingScheduleForecastForecast"
-          }
-        }
-      }
-    },
-    "wfmWorkingScheduleForecastForecast": {
-      "type": "object",
-      "properties": {
-        "agents": {
-          "type": "string",
-          "format": "int64"
-        },
-        "hour": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
-    },
     "wfmWorkingScheduleState": {
       "type": "string",
       "default": "WORKING_SCHEDULE_STATE_UNSPECIFIED",
       "enum": [
         "WORKING_SCHEDULE_STATE_UNSPECIFIED",
-        "WORKING_SCHEDULE_STATE_ACTIVE",
-        "WORKING_SCHEDULE_STATE_PENDING",
         "WORKING_SCHEDULE_STATE_DRAFT",
+        "WORKING_SCHEDULE_STATE_PENDING",
+        "WORKING_SCHEDULE_STATE_ACTIVE",
         "WORKING_SCHEDULE_STATE_ARCHIVED"
       ]
     }
@@ -80948,9 +81837,6 @@
       "name": "SchemaVariablesService"
     },
     {
-      "name": "SchemaVersionService"
-    },
-    {
       "name": "SystemSettingService"
     },
     {
@@ -81074,16 +81960,16 @@
       "name": "webitel.im.api.gateway.v1.Account"
     },
     {
+      "description": "ThreadTagManagement defines the gRPC service for managing tags on threads.",
+      "name": "webitel.im.api.gateway.v1.ThreadTagManagement"
+    },
+    {
       "description": "ThreadManagement service provides access to group threads manipulating\nand read-only access for direct threads.",
       "name": "webitel.im.api.gateway.v1.ThreadManagement"
     },
     {
       "description": "ThreadPreviewService grants a contact a time-limited, read-only look at a thread\nwithout making them a member. Trusted inter-service callers only.\nThe initiator is derived from the caller's identity and is never taken from the request.",
       "name": "webitel.im.api.gateway.v1.ThreadPreviewService"
-    },
-    {
-      "description": "ThreadTagManagement defines the gRPC service for managing tags on threads.",
-      "name": "webitel.im.api.gateway.v1.ThreadTagManagement"
     },
     {
       "description": "Updates serves catch-up across all of the caller's threads.",
@@ -81223,7 +82109,7 @@
       "name": "webitel.im.service.thread.v1.Updates"
     },
     {
-      "description": "Retrieval serves read-only search and lookup over the knowledge base for\noperators (search/resolve/suggest) and bots (semantic_search/menu).\nAll endpoints return an empty list with HTTP 200 on no match, never an error.",
+      "description": "Retrieval serves read-only search and lookup over the knowledge base for\nagents (search/resolve/suggest) and bots (semantic_search/menu).\nAll endpoints return an empty list with HTTP 200 on no match, never an error.",
       "name": "Retrieval"
     },
     {
