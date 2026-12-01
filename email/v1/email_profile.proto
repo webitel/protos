@@ -5,6 +5,8 @@ package webitel.email.v1;
 import "buf/validate/validate.proto";
 import "general.proto";
 import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/field_mask.proto";
 import "proto/webitel/option.proto";
 
 option go_package = "github.com/webitel/webitel-emails/api/email/v1;emailv1";
@@ -34,18 +36,14 @@ service EmailProfileService {
     option (option.access) = ACTION_CREATE;
   }
 
-  // Replaces the settings of an email profile. Switching auth_type clears the
-  // password or OAuth client secret of the previous authentication. Changing
-  // auth_type, oauth_provider or oauth_client_id also removes the OAuth
-  // authorization.
+  // Updates the fields of an email profile listed in update_mask and returns
+  // the whole profile. Switching auth_type clears the password or OAuth client
+  // secret of the previous authentication. Changing auth_type, oauth_provider
+  // or oauth_client_id also removes the OAuth authorization.
   rpc UpdateEmailProfile(UpdateEmailProfileRequest) returns (UpdateEmailProfileResponse) {
     option (google.api.http) = {
-      put: "/v1/email/profiles/{id}"
+      patch: "/v1/email/profiles/{id}"
       body: "email_profile"
-      additional_bindings: {
-        patch: "/v1/email/profiles/{id}"
-        body: "email_profile"
-      }
     };
     option (option.access) = ACTION_UPDATE;
   }
@@ -208,13 +206,13 @@ message EmailProfile {
   general.Lookup updated_by = 33;
 
   // Input only. Mailbox password, accepted only with basic authentication.
-  // Required on create; on update, empty keeps the stored value while the
-  // profile stays on basic authentication.
+  // Required on create. On update, replaced only when listed in update_mask by
+  // name, and then must not be empty.
   string password = 35;
   // Input only. OAuth client secret, accepted only with OAuth 2.0
-  // authentication. Required on create and when an update switches to OAuth 2.0
-  // or changes oauth_provider or oauth_client_id; otherwise empty keeps the
-  // stored value.
+  // authentication. Required on create. On update, replaced only when listed in
+  // update_mask by name, and then must not be empty. An update that switches to
+  // OAuth 2.0 or changes oauth_provider or oauth_client_id must list it.
   string oauth_client_secret = 36;
   // Output only. Whether the password is set.
   bool password_set = 37;
@@ -276,8 +274,18 @@ message CreateEmailProfileResponse {
 message UpdateEmailProfileRequest {
   // Profile id.
   int64 id = 1 [(buf.validate.field).int64.gt = 0];
-  // New settings of the profile.
+  // Profile with the new values of the fields listed in update_mask.
   EmailProfile email_profile = 2 [(buf.validate.field).required = true];
+  // Fields to update, named as in EmailProfile. `*` updates all fields except
+  // password and oauth_client_secret, which are listed by name. Output-only
+  // fields are ignored; an unknown field returns INVALID_ARGUMENT. Over HTTP,
+  // pass it in the query; an empty value counts as missing. Over gRPC, a set
+  // but empty mask changes nothing and returns the profile.
+  // Example: `update_mask=name,enabled`
+  google.protobuf.FieldMask update_mask = 3 [
+    (buf.validate.field).required = true,
+    (google.api.field_behavior) = REQUIRED
+  ];
 }
 
 // Updated email profile.
