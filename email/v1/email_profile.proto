@@ -194,7 +194,8 @@ message EmailProfile {
   EmailConnectionState connection_state = 24;
   // Output only. Time of the last successful connection, Unix ms.
   int64 last_successful_connection_at = 25;
-  // Output only. Error of the last failed connection.
+  // Output only. Safe description of the last failed connection, without
+  // server responses or internal details.
   string connection_error = 26;
 
   // Output only. Creation time, Unix ms.
@@ -314,8 +315,11 @@ message TestEmailProfileRequest {
 message EmailConnectionTestResult {
   // Whether the connection succeeded.
   bool success = 1;
-  // Error of a failed connection.
-  string error = 2;
+  // Reason of a failed connection, empty on success:
+  // email.profile.connection_failed, email.profile.tls_failed,
+  // email.profile.auth_failed, email.profile.timeout or
+  // email.profile.reauthorization_required.
+  string error_id = 2;
 }
 
 // Independent IMAP and SMTP test results.
