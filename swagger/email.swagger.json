@@ -405,6 +405,137 @@
         ]
       }
     },
+    "/v1/email/threads": {
+      "get": {
+        "summary": "Returns the conversations the caller handles now or took into work earlier.\nNothing else in the domain is listed.",
+        "operationId": "ListEmailThreads",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.ListEmailThreadsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number from 1; 0 is the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "size",
+            "description": "Threads per page, 1 to 100; 0 is 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "sort",
+            "description": "Comma-separated fields with an optional \"+\" or \"-\" prefix: last_message_at,\ncreated_at, updated_at, status_changed_at. Defaults to \"-last_message_at\".",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "assignment",
+            "description": "Unspecified is ALL.\n\n - EMAIL_THREAD_ASSIGNMENT_UNSPECIFIED: Same as EMAIL_THREAD_ASSIGNMENT_ALL.\n - EMAIL_THREAD_ASSIGNMENT_ALL: Current and history conversations of the caller, not all of the domain.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "EMAIL_THREAD_ASSIGNMENT_UNSPECIFIED",
+              "EMAIL_THREAD_ASSIGNMENT_CURRENT",
+              "EMAIL_THREAD_ASSIGNMENT_HISTORY",
+              "EMAIL_THREAD_ASSIGNMENT_ALL"
+            ],
+            "default": "EMAIL_THREAD_ASSIGNMENT_UNSPECIFIED"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "EMAIL_THREAD_STATUS_UNSPECIFIED",
+                "EMAIL_THREAD_STATUS_NEW",
+                "EMAIL_THREAD_STATUS_DISTRIBUTED",
+                "EMAIL_THREAD_STATUS_IN_PROGRESS",
+                "EMAIL_THREAD_STATUS_POSTPONED",
+                "EMAIL_THREAD_STATUS_PROCESSED"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "profile_id",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "contact_id",
+            "description": "0 is any contact.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
+    "/v1/email/threads/{thread_id}": {
+      "get": {
+        "summary": "Returns one conversation visible to the caller, without its messages. Any\nother conversation is reported as not found.",
+        "operationId": "GetEmailThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.GetEmailThreadResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
     "/v1/email/threads/{thread_id}/contact": {
       "delete": {
         "summary": "Removes the contact of a conversation and keeps it that way: automatic\nresolution never writes over an unlinked conversation.",
@@ -470,6 +601,150 @@
             "schema": {
               "$ref": "#/definitions/webitel.email.v1.EmailThreadService.BindEmailThreadContactBody"
             }
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
+    "/v1/email/threads/{thread_id}/messages": {
+      "get": {
+        "summary": "Returns the complete emails of a visible conversation; the HTML body is\nalways sanitized.",
+        "operationId": "ListEmailThreadMessages",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.ListEmailThreadMessagesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "cursor",
+            "description": "Opaque cursor from a previous page with the same order; empty for the first.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "order",
+            "description": " - EMAIL_MESSAGE_ORDER_UNSPECIFIED: Same as EMAIL_MESSAGE_ORDER_ASC.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "EMAIL_MESSAGE_ORDER_UNSPECIFIED",
+              "EMAIL_MESSAGE_ORDER_ASC",
+              "EMAIL_MESSAGE_ORDER_DESC"
+            ],
+            "default": "EMAIL_MESSAGE_ORDER_UNSPECIFIED"
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
+    "/v1/email/threads/{thread_id}/messages/{message_id}": {
+      "get": {
+        "summary": "Returns one complete email of a visible conversation.",
+        "operationId": "GetEmailThreadMessage",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.GetEmailThreadMessageResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
+    "/v1/email/threads/{thread_id}/messages/{message_id}/attachments/{attachment_id}/link": {
+      "get": {
+        "summary": "Returns a short-lived download link to a stored attachment of a visible\nemail.",
+        "operationId": "GetEmailAttachmentLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.GetEmailAttachmentLinkResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
           }
         ],
         "tags": [
@@ -557,6 +832,99 @@
       },
       "description": "Email profile without OAuth authorization."
     },
+    "webitel.email.v1.EmailAddress": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "EmailAddress is one participant address of an email."
+    },
+    "webitel.email.v1.EmailAttachment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "file_name": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "format": "int64"
+        },
+        "disposition": {
+          "$ref": "#/definitions/webitel.email.v1.EmailAttachmentDisposition"
+        },
+        "content_id": {
+          "type": "string",
+          "description": "Set only for inline parts."
+        },
+        "state": {
+          "$ref": "#/definitions/webitel.email.v1.EmailAttachmentState"
+        },
+        "skipped_reason": {
+          "$ref": "#/definitions/webitel.email.v1.EmailAttachmentSkippedReason"
+        }
+      },
+      "description": "EmailAttachment describes a file of an email; the file itself is reached\nthrough GetEmailAttachmentLink."
+    },
+    "webitel.email.v1.EmailAttachmentDisposition": {
+      "type": "string",
+      "enum": [
+        "EMAIL_ATTACHMENT_DISPOSITION_UNSPECIFIED",
+        "EMAIL_ATTACHMENT_DISPOSITION_ATTACHMENT",
+        "EMAIL_ATTACHMENT_DISPOSITION_INLINE"
+      ],
+      "default": "EMAIL_ATTACHMENT_DISPOSITION_UNSPECIFIED"
+    },
+    "webitel.email.v1.EmailAttachmentSkippedReason": {
+      "type": "string",
+      "enum": [
+        "EMAIL_ATTACHMENT_SKIPPED_REASON_UNSPECIFIED",
+        "EMAIL_ATTACHMENT_SKIPPED_REASON_COUNT_LIMIT_EXCEEDED",
+        "EMAIL_ATTACHMENT_SKIPPED_REASON_SIZE_LIMIT_EXCEEDED",
+        "EMAIL_ATTACHMENT_SKIPPED_REASON_TOTAL_SIZE_LIMIT_EXCEEDED",
+        "EMAIL_ATTACHMENT_SKIPPED_REASON_READ_ERROR"
+      ],
+      "default": "EMAIL_ATTACHMENT_SKIPPED_REASON_UNSPECIFIED"
+    },
+    "webitel.email.v1.EmailAttachmentState": {
+      "type": "string",
+      "enum": [
+        "EMAIL_ATTACHMENT_STATE_UNSPECIFIED",
+        "EMAIL_ATTACHMENT_STATE_STORED",
+        "EMAIL_ATTACHMENT_STATE_SKIPPED"
+      ],
+      "default": "EMAIL_ATTACHMENT_STATE_UNSPECIFIED",
+      "description": " - EMAIL_ATTACHMENT_STATE_SKIPPED: The file was deliberately not stored; see the skipped reason."
+    },
+    "webitel.email.v1.EmailBounce": {
+      "type": "object",
+      "properties": {
+        "original_message_id": {
+          "type": "string"
+        },
+        "recipient": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "diagnostic_code": {
+          "type": "string"
+        }
+      },
+      "description": "EmailBounce describes a delivery failure report."
+    },
     "webitel.email.v1.EmailConnectionTestResult": {
       "type": "object",
       "properties": {
@@ -570,6 +938,162 @@
         }
       },
       "description": "Result of a connection test of one protocol."
+    },
+    "webitel.email.v1.EmailContactResolutionState": {
+      "type": "string",
+      "enum": [
+        "EMAIL_CONTACT_RESOLUTION_STATE_UNSPECIFIED",
+        "EMAIL_CONTACT_RESOLUTION_STATE_PENDING",
+        "EMAIL_CONTACT_RESOLUTION_STATE_RESOLVED",
+        "EMAIL_CONTACT_RESOLUTION_STATE_NOT_FOUND",
+        "EMAIL_CONTACT_RESOLUTION_STATE_AMBIGUOUS",
+        "EMAIL_CONTACT_RESOLUTION_STATE_UNAVAILABLE",
+        "EMAIL_CONTACT_RESOLUTION_STATE_UNLINKED"
+      ],
+      "default": "EMAIL_CONTACT_RESOLUTION_STATE_UNSPECIFIED",
+      "description": "EmailContactResolutionState tells why a conversation has or has no contact."
+    },
+    "webitel.email.v1.EmailInlineContentStatus": {
+      "type": "string",
+      "enum": [
+        "EMAIL_INLINE_CONTENT_STATUS_UNSPECIFIED",
+        "EMAIL_INLINE_CONTENT_STATUS_NONE",
+        "EMAIL_INLINE_CONTENT_STATUS_OK",
+        "EMAIL_INLINE_CONTENT_STATUS_UNAVAILABLE"
+      ],
+      "default": "EMAIL_INLINE_CONTENT_STATUS_UNSPECIFIED",
+      "description": "EmailInlineContentStatus tells whether the inline images of an HTML body\ncould be linked.\n\n - EMAIL_INLINE_CONTENT_STATUS_NONE: The body references no stored inline image.\n - EMAIL_INLINE_CONTENT_STATUS_UNAVAILABLE: Storage could not issue a link; such images are removed from the body."
+    },
+    "webitel.email.v1.EmailMessage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "thread_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "profile_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "direction": {
+          "$ref": "#/definitions/webitel.email.v1.EmailMessageDirection"
+        },
+        "kind": {
+          "$ref": "#/definitions/webitel.email.v1.EmailMessageKind"
+        },
+        "internet_message_id": {
+          "type": "string",
+          "description": "RFC 5322 Message-ID and In-Reply-To."
+        },
+        "in_reply_to": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          },
+          "description": "Blind copy recipients are never returned."
+        },
+        "sender": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          }
+        },
+        "reply_to": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          }
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          }
+        },
+        "cc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          }
+        },
+        "sent_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "received_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "body_text": {
+          "type": "string",
+          "description": "Plain text; never to be rendered as HTML."
+        },
+        "body_html": {
+          "type": "string",
+          "description": "Sanitized HTML; the stored original is never returned."
+        },
+        "remote_content_blocked": {
+          "type": "boolean"
+        },
+        "inline_content_status": {
+          "$ref": "#/definitions/webitel.email.v1.EmailInlineContentStatus"
+        },
+        "bounce": {
+          "$ref": "#/definitions/webitel.email.v1.EmailBounce"
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAttachment"
+          }
+        }
+      },
+      "description": "EmailMessage is one complete email. Times are Unix milliseconds."
+    },
+    "webitel.email.v1.EmailMessageDirection": {
+      "type": "string",
+      "enum": [
+        "EMAIL_MESSAGE_DIRECTION_UNSPECIFIED",
+        "EMAIL_MESSAGE_DIRECTION_INBOUND",
+        "EMAIL_MESSAGE_DIRECTION_OUTBOUND"
+      ],
+      "default": "EMAIL_MESSAGE_DIRECTION_UNSPECIFIED"
+    },
+    "webitel.email.v1.EmailMessageKind": {
+      "type": "string",
+      "enum": [
+        "EMAIL_MESSAGE_KIND_UNSPECIFIED",
+        "EMAIL_MESSAGE_KIND_REGULAR",
+        "EMAIL_MESSAGE_KIND_AUTO_REPLY",
+        "EMAIL_MESSAGE_KIND_BOUNCE"
+      ],
+      "default": "EMAIL_MESSAGE_KIND_UNSPECIFIED"
+    },
+    "webitel.email.v1.EmailMessageOrder": {
+      "type": "string",
+      "enum": [
+        "EMAIL_MESSAGE_ORDER_UNSPECIFIED",
+        "EMAIL_MESSAGE_ORDER_ASC",
+        "EMAIL_MESSAGE_ORDER_DESC"
+      ],
+      "default": "EMAIL_MESSAGE_ORDER_UNSPECIFIED",
+      "description": "EmailMessageOrder is the chronological direction of a message page.\n\n - EMAIL_MESSAGE_ORDER_UNSPECIFIED: Same as EMAIL_MESSAGE_ORDER_ASC."
     },
     "webitel.email.v1.EmailProfile": {
       "type": "object",
@@ -845,6 +1369,126 @@
       "type": "object",
       "description": "Request to test the saved settings of an email profile."
     },
+    "webitel.email.v1.EmailThread": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "profile": {
+          "$ref": "#/definitions/general.Lookup"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/definitions/webitel.email.v1.EmailThreadStatus"
+        },
+        "status_changed_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "last_message_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "completed_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "contact_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "contact_resolution_state": {
+          "$ref": "#/definitions/webitel.email.v1.EmailContactResolutionState"
+        },
+        "queue_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "postponed_until": {
+          "type": "string",
+          "format": "int64"
+        },
+        "current_user": {
+          "$ref": "#/definitions/general.Lookup"
+        },
+        "last_handled_user": {
+          "$ref": "#/definitions/general.Lookup"
+        },
+        "access": {
+          "$ref": "#/definitions/webitel.email.v1.EmailThreadAccess"
+        },
+        "current_attempt_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Set only for EMAIL_THREAD_ACCESS_CURRENT. The version is meaningful only\nwith a non-zero attempt id, since an attempt starts at version zero."
+        },
+        "current_attempt_version": {
+          "type": "string",
+          "format": "int64"
+        },
+        "preview": {
+          "$ref": "#/definitions/webitel.email.v1.EmailThreadPreview"
+        }
+      },
+      "description": "EmailThread is a conversation visible to the caller. Times are Unix\nmilliseconds; zero ids and times mean the value is absent."
+    },
+    "webitel.email.v1.EmailThreadAccess": {
+      "type": "string",
+      "enum": [
+        "EMAIL_THREAD_ACCESS_UNSPECIFIED",
+        "EMAIL_THREAD_ACCESS_CURRENT",
+        "EMAIL_THREAD_ACCESS_HISTORY"
+      ],
+      "default": "EMAIL_THREAD_ACCESS_UNSPECIFIED",
+      "description": "EmailThreadAccess tells why the caller sees a conversation.\n\n - EMAIL_THREAD_ACCESS_CURRENT: The caller is the agent currently responsible for the conversation.\n - EMAIL_THREAD_ACCESS_HISTORY: The caller took the conversation into work earlier; read only."
+    },
+    "webitel.email.v1.EmailThreadAssignment": {
+      "type": "string",
+      "enum": [
+        "EMAIL_THREAD_ASSIGNMENT_UNSPECIFIED",
+        "EMAIL_THREAD_ASSIGNMENT_CURRENT",
+        "EMAIL_THREAD_ASSIGNMENT_HISTORY",
+        "EMAIL_THREAD_ASSIGNMENT_ALL"
+      ],
+      "default": "EMAIL_THREAD_ASSIGNMENT_UNSPECIFIED",
+      "description": "EmailThreadAssignment selects conversations by the caller's relation to them.\n\n - EMAIL_THREAD_ASSIGNMENT_UNSPECIFIED: Same as EMAIL_THREAD_ASSIGNMENT_ALL.\n - EMAIL_THREAD_ASSIGNMENT_ALL: Current and history conversations of the caller, not all of the domain."
+    },
+    "webitel.email.v1.EmailThreadPreview": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "direction": {
+          "$ref": "#/definitions/webitel.email.v1.EmailMessageDirection"
+        },
+        "from": {
+          "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+        },
+        "text": {
+          "type": "string",
+          "description": "Up to 200 characters of the plain text body; may be empty."
+        },
+        "received_at": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "EmailThreadPreview summarizes the newest complete email of a conversation."
+    },
     "webitel.email.v1.EmailThreadService.BindEmailThreadContactBody": {
       "type": "object",
       "properties": {
@@ -856,6 +1500,33 @@
       },
       "description": "Request to link a conversation to a contact."
     },
+    "webitel.email.v1.EmailThreadStatus": {
+      "type": "string",
+      "enum": [
+        "EMAIL_THREAD_STATUS_UNSPECIFIED",
+        "EMAIL_THREAD_STATUS_NEW",
+        "EMAIL_THREAD_STATUS_DISTRIBUTED",
+        "EMAIL_THREAD_STATUS_IN_PROGRESS",
+        "EMAIL_THREAD_STATUS_POSTPONED",
+        "EMAIL_THREAD_STATUS_PROCESSED"
+      ],
+      "default": "EMAIL_THREAD_STATUS_UNSPECIFIED",
+      "description": "EmailThreadStatus is the processing status of a conversation, projected from\nthe Email attempts of call_center."
+    },
+    "webitel.email.v1.GetEmailAttachmentLinkResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds; the link may stop working at this time or earlier."
+        }
+      },
+      "description": "GetEmailAttachmentLinkResponse is a short-lived download link."
+    },
     "webitel.email.v1.GetEmailProfileResponse": {
       "type": "object",
       "properties": {
@@ -865,6 +1536,24 @@
         }
       },
       "description": "Requested email profile."
+    },
+    "webitel.email.v1.GetEmailThreadMessageResponse": {
+      "type": "object",
+      "properties": {
+        "email_message": {
+          "$ref": "#/definitions/webitel.email.v1.EmailMessage"
+        }
+      },
+      "description": "Complete email of a visible conversation."
+    },
+    "webitel.email.v1.GetEmailThreadResponse": {
+      "type": "object",
+      "properties": {
+        "email_thread": {
+          "$ref": "#/definitions/webitel.email.v1.EmailThread"
+        }
+      },
+      "description": "Conversation visible to the caller."
     },
     "webitel.email.v1.ListEmailProfilesResponse": {
       "type": "object",
@@ -883,6 +1572,41 @@
         }
       },
       "description": "Page of email profiles."
+    },
+    "webitel.email.v1.ListEmailThreadMessagesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailMessage"
+          }
+        },
+        "next": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "description": "Page of emails. Pages never repeat an email; one completed later with an\nearlier time shows up when read again from the start."
+    },
+    "webitel.email.v1.ListEmailThreadsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailThread"
+          }
+        },
+        "next": {
+          "type": "boolean"
+        }
+      },
+      "description": "Page of conversations."
     },
     "webitel.email.v1.StartEmailProfileOAuthResponse": {
       "type": "object",
