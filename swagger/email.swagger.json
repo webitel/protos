@@ -1,0 +1,920 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "v1/email_profile.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "EmailProfileService",
+      "description": "Manages mailbox connection settings and their authorization."
+    },
+    {
+      "name": "EmailThreadService",
+      "description": "Serves operator decisions about an email conversation."
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/email/profiles": {
+      "get": {
+        "summary": "Returns a page of email profiles of the caller's domain.",
+        "operationId": "ListEmailProfiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.ListEmailProfilesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "size",
+            "description": "Page size, up to 5000. Empty returns 10 profiles.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "q",
+            "description": "Text to search in name, description and email address.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sort",
+            "description": "Sort order, comma-separated. `+` ascending, `-` descending. Fields: id,\nname, email_address, enabled, connection_state, created_at, updated_at.\nExample: `sort=-updated_at,+name`",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns all fields; unknown names are ignored.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      },
+      "post": {
+        "summary": "Creates an email profile and returns it with the fields set by the server.",
+        "operationId": "CreateEmailProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.CreateEmailProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "email_profile",
+            "description": "Profile to create.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailProfile"
+            }
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      }
+    },
+    "/v1/email/profiles/{id}": {
+      "get": {
+        "summary": "Returns an email profile by id.",
+        "operationId": "GetEmailProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.GetEmailProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Profile id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns all fields; unknown names are ignored.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      },
+      "delete": {
+        "summary": "Deletes an email profile.",
+        "operationId": "DeleteEmailProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.DeleteEmailProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Profile id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      },
+      "put": {
+        "summary": "Replaces the settings of an email profile. Switching auth_type clears the\npassword or OAuth client secret of the previous authentication. Changing\nauth_type, oauth_provider or oauth_client_id also removes the OAuth\nauthorization.",
+        "operationId": "UpdateEmailProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.UpdateEmailProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Profile id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "email_profile",
+            "description": "New settings of the profile.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailProfile"
+            }
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      },
+      "patch": {
+        "summary": "Replaces the settings of an email profile. Switching auth_type clears the\npassword or OAuth client secret of the previous authentication. Changing\nauth_type, oauth_provider or oauth_client_id also removes the OAuth\nauthorization.",
+        "operationId": "UpdateEmailProfile2",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.UpdateEmailProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Profile id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "email_profile",
+            "description": "New settings of the profile.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailProfile"
+            }
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      }
+    },
+    "/v1/email/profiles/{id}/oauth/callback": {
+      "post": {
+        "summary": "Completes OAuth authorization with the code returned by the provider.",
+        "operationId": "CompleteEmailProfileOAuth",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.CompleteEmailProfileOAuthResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Profile id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailProfileService.CompleteEmailProfileOAuthBody"
+            }
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      }
+    },
+    "/v1/email/profiles/{id}/oauth/disconnect": {
+      "post": {
+        "summary": "Removes the OAuth authorization of an email profile.",
+        "operationId": "DisconnectEmailProfileOAuth",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.DisconnectEmailProfileOAuthResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Profile id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailProfileService.DisconnectEmailProfileOAuthBody"
+            }
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      }
+    },
+    "/v1/email/profiles/{id}/oauth/start": {
+      "post": {
+        "summary": "Starts OAuth authorization of an email profile and returns the provider URL.",
+        "operationId": "BeginEmailProfileOAuth",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.BeginEmailProfileOAuthResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Profile id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailProfileService.BeginEmailProfileOAuthBody"
+            }
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      }
+    },
+    "/v1/email/profiles/{id}/test": {
+      "post": {
+        "summary": "Connects to IMAP and SMTP with the saved settings and returns both results.",
+        "operationId": "TestEmailProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.TestEmailProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "description": "Profile id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailProfileService.TestEmailProfileBody"
+            }
+          }
+        ],
+        "tags": [
+          "EmailProfileService"
+        ]
+      }
+    },
+    "/v1/email/threads/{thread_id}/contact": {
+      "delete": {
+        "summary": "Removes the contact of a conversation and keeps it that way: automatic\nresolution never writes over an unlinked conversation.",
+        "operationId": "UnbindEmailThreadContact",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.UnbindEmailThreadContactResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "description": "Conversation id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      },
+      "put": {
+        "summary": "Links a conversation to a contact chosen by an operator. It outranks\nautomatic contact resolution, including a later one. The contact itself is\ncreated in Contacts, under the operator's own session.",
+        "operationId": "BindEmailThreadContact",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.BindEmailThreadContactResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "description": "Conversation id.",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailThreadService.BindEmailThreadContactBody"
+            }
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "general.Lookup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "google.protobuf.Any": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "google.rpc.Status": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/google.protobuf.Any"
+          }
+        }
+      }
+    },
+    "webitel.email.v1.BeginEmailProfileOAuthResponse": {
+      "type": "object",
+      "properties": {
+        "auth_url": {
+          "type": "string",
+          "description": "Provider URL to open in the browser."
+        },
+        "state": {
+          "type": "string",
+          "description": "Value to pass back to CompleteEmailProfileOAuth."
+        }
+      },
+      "description": "Entry point of OAuth authorization."
+    },
+    "webitel.email.v1.BindEmailThreadContactResponse": {
+      "type": "object",
+      "description": "Empty response of a linked conversation."
+    },
+    "webitel.email.v1.CompleteEmailProfileOAuthResponse": {
+      "type": "object",
+      "properties": {
+        "email_profile": {
+          "$ref": "#/definitions/webitel.email.v1.EmailProfile",
+          "description": "Profile with the new authorization state."
+        }
+      },
+      "description": "Email profile after OAuth authorization."
+    },
+    "webitel.email.v1.CreateEmailProfileResponse": {
+      "type": "object",
+      "properties": {
+        "email_profile": {
+          "$ref": "#/definitions/webitel.email.v1.EmailProfile",
+          "description": "Profile with the fields set by the server."
+        }
+      },
+      "description": "Created email profile."
+    },
+    "webitel.email.v1.DeleteEmailProfileResponse": {
+      "type": "object",
+      "description": "Empty response of a deleted email profile."
+    },
+    "webitel.email.v1.DisconnectEmailProfileOAuthResponse": {
+      "type": "object",
+      "properties": {
+        "email_profile": {
+          "$ref": "#/definitions/webitel.email.v1.EmailProfile",
+          "description": "Profile with the removed authorization."
+        }
+      },
+      "description": "Email profile without OAuth authorization."
+    },
+    "webitel.email.v1.EmailAuthType": {
+      "type": "string",
+      "enum": [
+        "EMAIL_AUTH_TYPE_UNSPECIFIED",
+        "EMAIL_AUTH_TYPE_BASIC",
+        "EMAIL_AUTH_TYPE_OAUTH2"
+      ],
+      "default": "EMAIL_AUTH_TYPE_UNSPECIFIED",
+      "description": "Authentication used for IMAP and SMTP.\n\n - EMAIL_AUTH_TYPE_UNSPECIFIED: Not set.\n - EMAIL_AUTH_TYPE_BASIC: Username and password.\n - EMAIL_AUTH_TYPE_OAUTH2: OAuth 2.0 access token."
+    },
+    "webitel.email.v1.EmailConnectionSecurity": {
+      "type": "string",
+      "enum": [
+        "EMAIL_CONNECTION_SECURITY_UNSPECIFIED",
+        "EMAIL_CONNECTION_SECURITY_TLS",
+        "EMAIL_CONNECTION_SECURITY_STARTTLS"
+      ],
+      "default": "EMAIL_CONNECTION_SECURITY_UNSPECIFIED",
+      "description": "Transport security of an IMAP or SMTP connection.\n\n - EMAIL_CONNECTION_SECURITY_UNSPECIFIED: Not set.\n - EMAIL_CONNECTION_SECURITY_TLS: TLS from the start of the connection.\n - EMAIL_CONNECTION_SECURITY_STARTTLS: Plain connection upgraded with STARTTLS."
+    },
+    "webitel.email.v1.EmailConnectionState": {
+      "type": "string",
+      "enum": [
+        "EMAIL_CONNECTION_STATE_UNSPECIFIED",
+        "EMAIL_CONNECTION_STATE_IDLE",
+        "EMAIL_CONNECTION_STATE_READY",
+        "EMAIL_CONNECTION_STATE_ERROR",
+        "EMAIL_CONNECTION_STATE_REAUTHORIZATION_REQUIRED"
+      ],
+      "default": "EMAIL_CONNECTION_STATE_UNSPECIFIED",
+      "description": "State of the mailbox connection.\n\n - EMAIL_CONNECTION_STATE_UNSPECIFIED: Not set.\n - EMAIL_CONNECTION_STATE_IDLE: No connection result yet.\n - EMAIL_CONNECTION_STATE_READY: Connected and reading emails.\n - EMAIL_CONNECTION_STATE_ERROR: The last connection failed; see connection_error.\n - EMAIL_CONNECTION_STATE_REAUTHORIZATION_REQUIRED: OAuth authorization expired or was revoked and must be repeated."
+    },
+    "webitel.email.v1.EmailConnectionTestResult": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "description": "Whether the connection succeeded."
+        },
+        "error": {
+          "type": "string",
+          "description": "Error of a failed connection."
+        }
+      },
+      "description": "Result of a connection test of one protocol."
+    },
+    "webitel.email.v1.EmailOAuthProvider": {
+      "type": "string",
+      "enum": [
+        "EMAIL_OAUTH_PROVIDER_UNSPECIFIED",
+        "EMAIL_OAUTH_PROVIDER_GOOGLE",
+        "EMAIL_OAUTH_PROVIDER_MICROSOFT"
+      ],
+      "default": "EMAIL_OAUTH_PROVIDER_UNSPECIFIED",
+      "description": "OAuth provider of a mailbox.\n\n - EMAIL_OAUTH_PROVIDER_UNSPECIFIED: Not set.\n - EMAIL_OAUTH_PROVIDER_GOOGLE: Google.\n - EMAIL_OAUTH_PROVIDER_MICROSOFT: Microsoft."
+    },
+    "webitel.email.v1.EmailProfile": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "domain_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "name": {
+          "type": "string",
+          "description": "Required. Name for display."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description for display."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the mailbox is read."
+        },
+        "email_address": {
+          "type": "string",
+          "description": "Required. Mailbox address."
+        },
+        "sender_name": {
+          "type": "string",
+          "description": "Display name of the sender in outgoing emails."
+        },
+        "reply_to": {
+          "type": "string",
+          "description": "Reply-To address of outgoing emails."
+        },
+        "signature": {
+          "type": "string",
+          "description": "Signature of outgoing emails."
+        },
+        "imap_host": {
+          "type": "string",
+          "description": "Required. IMAP server host."
+        },
+        "imap_port": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Required. IMAP server port, from 1 to 65535."
+        },
+        "imap_security": {
+          "$ref": "#/definitions/webitel.email.v1.EmailConnectionSecurity",
+          "description": "Transport security of the IMAP connection."
+        },
+        "smtp_host": {
+          "type": "string",
+          "description": "Required. SMTP server host."
+        },
+        "smtp_port": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Required. SMTP server port, from 1 to 65535."
+        },
+        "smtp_security": {
+          "$ref": "#/definitions/webitel.email.v1.EmailConnectionSecurity",
+          "description": "Transport security of the SMTP connection."
+        },
+        "username": {
+          "type": "string",
+          "description": "Required. Login for IMAP and SMTP."
+        },
+        "mailbox": {
+          "type": "string",
+          "description": "IMAP folder to read. Empty means INBOX."
+        },
+        "fetch_interval_sec": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Interval between mailbox reads, in seconds, at least 5. Empty means 5."
+        },
+        "flow_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Flow schema started for new emails. Empty means none."
+        },
+        "auth_type": {
+          "$ref": "#/definitions/webitel.email.v1.EmailAuthType",
+          "description": "Required. Authentication used for IMAP and SMTP."
+        },
+        "oauth_provider": {
+          "$ref": "#/definitions/webitel.email.v1.EmailOAuthProvider",
+          "description": "OAuth provider. Required for OAuth 2.0 authentication."
+        },
+        "oauth_client_id": {
+          "type": "string",
+          "description": "OAuth client id. Required for OAuth 2.0 authentication."
+        },
+        "oauth_connected": {
+          "type": "boolean",
+          "description": "Output only. Whether an OAuth refresh token is stored.",
+          "readOnly": true
+        },
+        "connection_state": {
+          "$ref": "#/definitions/webitel.email.v1.EmailConnectionState",
+          "description": "Output only. State of the mailbox connection.",
+          "readOnly": true
+        },
+        "last_successful_connection_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Time of the last successful connection, Unix ms.",
+          "readOnly": true
+        },
+        "connection_error": {
+          "type": "string",
+          "description": "Output only. Error of the last failed connection.",
+          "readOnly": true
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Creation time, Unix ms.",
+          "readOnly": true
+        },
+        "created_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only. User who created the profile.",
+          "readOnly": true
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Last update time, Unix ms.",
+          "readOnly": true
+        },
+        "updated_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only. User who last updated the profile.",
+          "readOnly": true
+        },
+        "password": {
+          "type": "string",
+          "description": "Input only. Mailbox password, accepted only with basic authentication.\nRequired on create; on update, empty keeps the stored value while the\nprofile stays on basic authentication."
+        },
+        "oauth_client_secret": {
+          "type": "string",
+          "description": "Input only. OAuth client secret, accepted only with OAuth 2.0\nauthentication. Required on create and when an update switches to OAuth 2.0\nor changes oauth_provider or oauth_client_id; otherwise empty keeps the\nstored value."
+        },
+        "password_set": {
+          "type": "boolean",
+          "description": "Output only. Whether the password is set.",
+          "readOnly": true
+        },
+        "oauth_client_secret_set": {
+          "type": "boolean",
+          "description": "Output only. Whether the OAuth client secret is set.",
+          "readOnly": true
+        }
+      },
+      "description": "Mailbox connection settings. Password and OAuth client secret are accepted\nbut never returned."
+    },
+    "webitel.email.v1.EmailProfileService.BeginEmailProfileOAuthBody": {
+      "type": "object",
+      "description": "Request to start OAuth authorization of an email profile."
+    },
+    "webitel.email.v1.EmailProfileService.CompleteEmailProfileOAuthBody": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Authorization code returned by the provider."
+        },
+        "state": {
+          "type": "string",
+          "description": "State returned by BeginEmailProfileOAuth."
+        }
+      },
+      "description": "Request to complete OAuth authorization of an email profile."
+    },
+    "webitel.email.v1.EmailProfileService.DisconnectEmailProfileOAuthBody": {
+      "type": "object",
+      "description": "Request to remove the OAuth authorization of an email profile."
+    },
+    "webitel.email.v1.EmailProfileService.TestEmailProfileBody": {
+      "type": "object",
+      "description": "Request to test the saved settings of an email profile."
+    },
+    "webitel.email.v1.EmailThreadService.BindEmailThreadContactBody": {
+      "type": "object",
+      "properties": {
+        "contact_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Id of an existing contact of the same domain."
+        }
+      },
+      "description": "Request to link a conversation to a contact."
+    },
+    "webitel.email.v1.GetEmailProfileResponse": {
+      "type": "object",
+      "properties": {
+        "email_profile": {
+          "$ref": "#/definitions/webitel.email.v1.EmailProfile",
+          "description": "Profile."
+        }
+      },
+      "description": "Requested email profile."
+    },
+    "webitel.email.v1.ListEmailProfilesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailProfile"
+          },
+          "description": "Profiles of the page."
+        },
+        "next": {
+          "type": "boolean",
+          "description": "Whether a next page exists."
+        }
+      },
+      "description": "Page of email profiles."
+    },
+    "webitel.email.v1.TestEmailProfileResponse": {
+      "type": "object",
+      "properties": {
+        "imap": {
+          "$ref": "#/definitions/webitel.email.v1.EmailConnectionTestResult",
+          "description": "IMAP connection result."
+        },
+        "smtp": {
+          "$ref": "#/definitions/webitel.email.v1.EmailConnectionTestResult",
+          "description": "SMTP connection result."
+        }
+      },
+      "description": "Independent IMAP and SMTP test results."
+    },
+    "webitel.email.v1.UnbindEmailThreadContactResponse": {
+      "type": "object",
+      "description": "Empty response of an unlinked conversation."
+    },
+    "webitel.email.v1.UpdateEmailProfileResponse": {
+      "type": "object",
+      "properties": {
+        "email_profile": {
+          "$ref": "#/definitions/webitel.email.v1.EmailProfile",
+          "description": "Profile after the update."
+        }
+      },
+      "description": "Updated email profile."
+    }
+  }
+}
