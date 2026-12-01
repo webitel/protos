@@ -71,13 +71,13 @@ service EmailThreadService {
     option (option.access) = ACTION_READ;
   }
 
-  // SendEmailReply adds an outbound email to a conversation and queues it for
-  // SMTP; it never changes the attempt. Allowed to the current agent after Take
-  // or, with attempt_id 0, to a participant of a processed conversation without
-  // an agent. Errors: email.outbound.disabled, email.thread.reply_not_allowed,
+  // Adds an outbound email to a conversation and queues it for SMTP; it never
+  // changes the attempt. Allowed to the current agent after Take or, with
+  // attempt_id 0, to a participant of a processed conversation without an
+  // agent. Errors: email.outbound.disabled, email.thread.reply_not_allowed,
   // email.thread.attempt_version_conflict, email.thread.reply_parent_not_found,
   // email.profile.send_unavailable, email.message.request_conflict.
-  rpc SendEmailReply(SendEmailReplyRequest) returns (EmailMessage) {
+  rpc SendEmailReply(SendEmailReplyRequest) returns (SendEmailReplyResponse) {
     option (google.api.http) = {
       post: "/v1/email/threads/{thread_id}/messages"
       body: "*"
@@ -85,8 +85,8 @@ service EmailThreadService {
     option (option.access) = ACTION_UPDATE;
   }
 
-  // CreateEmailThread starts a processed conversation with an outbound email
-  // and queues it for SMTP. Errors: email.outbound.disabled,
+  // Starts a processed conversation with an outbound email and queues it for
+  // SMTP. Errors: email.outbound.disabled,
   // email.profile.send_unavailable, email.message.invalid_contact_mode,
   // email.message.request_conflict.
   rpc CreateEmailThread(CreateEmailThreadRequest) returns (CreateEmailThreadResponse) {
@@ -97,19 +97,17 @@ service EmailThreadService {
     option (option.access) = ACTION_CREATE;
   }
 
-  // ListEmailSenderProfiles returns the profiles a new email may be sent from.
-  rpc ListEmailSenderProfiles(ListEmailSenderProfilesRequest) returns (EmailSenderProfileList) {
-    option (google.api.http) = {
-      get: "/v1/email/sender_profiles"
-    };
+  // Returns the profiles a new email may be sent from.
+  rpc ListEmailSenderProfiles(ListEmailSenderProfilesRequest) returns (ListEmailSenderProfilesResponse) {
+    option (google.api.http) = {get: "/v1/email/sender_profiles"};
     option (option.access) = ACTION_CREATE;
   }
 
-  // UploadEmailAttachment stores a file for an outbound email and returns its
-  // one-time reference. Requires read and either create or update. Errors:
+  // Stores a file for an outbound email and returns its one-time reference.
+  // Requires read and either create or update. Errors:
   // email.outbound.disabled, email.attachment.invalid, email.attachment.too_large,
   // email.attachment.rejected, email.attachment.upload_busy, email.storage.unavailable.
-  rpc UploadEmailAttachment(UploadEmailAttachmentRequest) returns (EmailAttachmentUpload) {
+  rpc UploadEmailAttachment(UploadEmailAttachmentRequest) returns (UploadEmailAttachmentResponse) {
     option (google.api.http) = {
       post: "/v1/email/attachments"
       body: "*"
@@ -535,6 +533,11 @@ message SendEmailReplyRequest {
   InputEmailMessage message = 6;
 }
 
+// Email added to the conversation.
+message SendEmailReplyResponse {
+  EmailMessage email_message = 1;
+}
+
 // CreateEmailThreadRequest is a new outbound email.
 message CreateEmailThreadRequest {
   // Client UUID; the same intent keeps the same id.
@@ -552,8 +555,7 @@ message CreateEmailThreadResponse {
 }
 
 // ListEmailSenderProfilesRequest has no parameters.
-message ListEmailSenderProfilesRequest {
-}
+message ListEmailSenderProfilesRequest {}
 
 // EmailSenderProfile is a profile a new email may be sent from.
 message EmailSenderProfile {
@@ -565,8 +567,8 @@ message EmailSenderProfile {
   string signature = 5;
 }
 
-// EmailSenderProfileList is the profiles available to the caller.
-message EmailSenderProfileList {
+// Profiles available to the caller.
+message ListEmailSenderProfilesResponse {
   repeated EmailSenderProfile items = 1;
 }
 
@@ -578,8 +580,8 @@ message UploadEmailAttachmentRequest {
   bytes content = 3;
 }
 
-// EmailAttachmentUpload is a stored file the caller may attach once.
-message EmailAttachmentUpload {
+// Stored file the caller may attach once.
+message UploadEmailAttachmentResponse {
   string reference = 1;
   // As stored, after cleanup.
   string file_name = 2;
