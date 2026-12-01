@@ -115,9 +115,10 @@ service EmailThreadService {
     option (option.access) = ACTION_READ;
   }
 
-  // RetryEmailDelivery starts a new series for the same Message-ID. Requires the author,
-  // reply rights, and read/update access. See webitel-emails/README.md for stable error IDs.
-  rpc RetryEmailDelivery(RetryEmailDeliveryRequest) returns (EmailDeliveryReceipt) {
+  // Starts a new series for the same Message-ID. Requires the author, reply
+  // rights, and read/update access. See webitel-emails/README.md for stable
+  // error IDs.
+  rpc RetryEmailDelivery(RetryEmailDeliveryRequest) returns (RetryEmailDeliveryResponse) {
     option (google.api.http) = {
       post: "/v1/email/threads/{thread_id}/messages/{message_id}/retry"
       body: "*"
@@ -125,9 +126,10 @@ service EmailThreadService {
     option (option.access) = ACTION_UPDATE;
   }
 
-  // CancelEmailDelivery permanently stops delivery before possible SMTP acceptance.
-  // Requires the author, visibility and read/update access. See webitel-emails/README.md for error IDs.
-  rpc CancelEmailDelivery(CancelEmailDeliveryRequest) returns (EmailDeliveryReceipt) {
+  // Permanently stops delivery before possible SMTP acceptance. Requires the
+  // author, visibility and read/update access. See webitel-emails/README.md for
+  // error IDs.
+  rpc CancelEmailDelivery(CancelEmailDeliveryRequest) returns (CancelEmailDeliveryResponse) {
     option (google.api.http) = {
       post: "/v1/email/threads/{thread_id}/messages/{message_id}/cancel"
       body: "*"
@@ -640,8 +642,15 @@ message CancelEmailDeliveryRequest {
   optional int64 expected_delivery_version = 3;
 }
 
-// EmailDeliveryReceipt is the accepted change; the email itself is read again.
-message EmailDeliveryReceipt {
+// Accepted retry; the email itself is read again.
+message RetryEmailDeliveryResponse {
+  int64 message_id = 1;
+  EmailDeliveryStatus delivery_status = 2;
+  int64 delivery_version = 3;
+}
+
+// Accepted cancellation; the email itself is read again.
+message CancelEmailDeliveryResponse {
   int64 message_id = 1;
   EmailDeliveryStatus delivery_status = 2;
   int64 delivery_version = 3;
