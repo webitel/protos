@@ -38,8 +38,9 @@ service EmailProfileService {
 
   // Updates the fields of an email profile listed in update_mask, validates the
   // resulting profile and returns it. Switching the authentication method clears
-  // the secret of the previous one. Switching to OAuth 2.0 or changing provider
-  // or client_id also removes the OAuth authorization and requires a new
+  // the secret of the previous one, so switching to Basic requires a new
+  // auth.basic.password. Switching to OAuth 2.0 or changing provider or
+  // client_id also removes the OAuth authorization and requires a new
   // auth.oauth2.client_secret.
   rpc UpdateEmailProfile(UpdateEmailProfileRequest) returns (UpdateEmailProfileResponse) {
     option (google.api.http) = {
@@ -133,9 +134,9 @@ message EmailProfile {
   message Auth {
     // Username and password.
     message Basic {
-      // Input only. Mailbox password. Required on create. On update, replaced
-      // only when auth.basic.password is listed in update_mask, and then must
-      // not be empty.
+      // Input only. Mailbox password. Required on create and on an update that
+      // switches to Basic. On update, replaced only when auth.basic.password is
+      // listed in update_mask, and then must not be empty.
       string password = 1;
       // Output only. Whether the password is set.
       bool password_set = 2;
