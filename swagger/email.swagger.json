@@ -925,6 +925,100 @@
           "EmailThreadService"
         ]
       }
+    },
+    "/v1/email/threads/{thread_id}/messages/{message_id}/cancel": {
+      "post": {
+        "summary": "Permanently stops delivery before possible SMTP acceptance. Requires the\nauthor, visibility and read/update access. See webitel-emails/README.md for\nerror IDs.",
+        "operationId": "CancelEmailDelivery",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.CancelEmailDeliveryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailThreadService.CancelEmailDeliveryBody"
+            }
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
+    "/v1/email/threads/{thread_id}/messages/{message_id}/retry": {
+      "post": {
+        "summary": "Starts a new series for the same Message-ID. Requires the author, reply\nrights, and read/update access. See webitel-emails/README.md for stable\nerror IDs.",
+        "operationId": "RetryEmailDelivery",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.RetryEmailDeliveryResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailThreadService.RetryEmailDeliveryBody"
+            }
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
     }
   },
   "definitions": {
@@ -971,6 +1065,23 @@
     "webitel.email.v1.BindEmailThreadContactResponse": {
       "type": "object",
       "description": "Empty response of a linked conversation."
+    },
+    "webitel.email.v1.CancelEmailDeliveryResponse": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "delivery_status": {
+          "$ref": "#/definitions/webitel.email.v1.EmailDeliveryStatus"
+        },
+        "delivery_version": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "Accepted cancellation; the email itself is read again."
     },
     "webitel.email.v1.CompleteEmailProfileOAuthResponse": {
       "type": "object",
@@ -1196,10 +1307,11 @@
         "EMAIL_DELIVERY_STATUS_UNSPECIFIED",
         "EMAIL_DELIVERY_STATUS_PENDING",
         "EMAIL_DELIVERY_STATUS_SENT",
-        "EMAIL_DELIVERY_STATUS_FAILED"
+        "EMAIL_DELIVERY_STATUS_FAILED",
+        "EMAIL_DELIVERY_STATUS_CANCELLED"
       ],
       "default": "EMAIL_DELIVERY_STATUS_UNSPECIFIED",
-      "description": "EmailDeliveryStatus is the SMTP delivery of an outbound email.\n\n - EMAIL_DELIVERY_STATUS_UNSPECIFIED: Inbound emails."
+      "description": "EmailDeliveryStatus is the SMTP delivery of an outbound email.\n\n - EMAIL_DELIVERY_STATUS_UNSPECIFIED: Inbound emails.\n - EMAIL_DELIVERY_STATUS_CANCELLED: Stopped by its author before the server could accept it; final."
     },
     "webitel.email.v1.EmailInlineContentStatus": {
       "type": "string",
@@ -1336,6 +1448,20 @@
           "type": "string",
           "format": "int64",
           "description": "Unix milliseconds of the SMTP acceptance."
+        },
+        "delivery_version": {
+          "type": "string",
+          "format": "int64",
+          "description": "Grows with each visible delivery change and guards Retry and Cancel.\nZero for inbound email and outbound email before its first change."
+        },
+        "delivery_retry_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds when a scheduled automatic retry becomes due; set only\nwhile pending. Once past, the attempt may wait for a worker or be running."
+        },
+        "manual_retry_available": {
+          "type": "boolean",
+          "description": "The caller may call RetryEmailDelivery now; the command checks it again."
         }
       },
       "description": "EmailMessage is one complete email. Times are Unix milliseconds."
@@ -1869,6 +1995,37 @@
       },
       "description": "Request to link a conversation to a contact."
     },
+    "webitel.email.v1.EmailThreadService.CancelEmailDeliveryBody": {
+      "type": "object",
+      "properties": {
+        "expected_delivery_version": {
+          "type": "string",
+          "format": "int64",
+          "description": "delivery_version the caller read; required, 0 included."
+        }
+      },
+      "description": "CancelEmailDeliveryRequest stops the delivery of an outbound email."
+    },
+    "webitel.email.v1.EmailThreadService.RetryEmailDeliveryBody": {
+      "type": "object",
+      "properties": {
+        "expected_delivery_version": {
+          "type": "string",
+          "format": "int64",
+          "description": "delivery_version the caller read; required, 0 included."
+        },
+        "attempt_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "The current attempt; 0 for a processed conversation without an agent."
+        },
+        "expected_attempt_version": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "RetryEmailDeliveryRequest is a manual retry of a failed outbound email."
+    },
     "webitel.email.v1.EmailThreadService.SendEmailReplyBody": {
       "type": "object",
       "properties": {
@@ -2082,6 +2239,23 @@
         }
       },
       "description": "Page of conversations."
+    },
+    "webitel.email.v1.RetryEmailDeliveryResponse": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "delivery_status": {
+          "$ref": "#/definitions/webitel.email.v1.EmailDeliveryStatus"
+        },
+        "delivery_version": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "Accepted retry; the email itself is read again."
     },
     "webitel.email.v1.SendEmailReplyResponse": {
       "type": "object",
