@@ -1,20 +1,21 @@
 syntax = "proto3";
 
-package webitel.email;
+package webitel.email.v1;
 
-option go_package = "github.com/webitel/webitel-emails/api/email;email";
-
+import "buf/validate/validate.proto";
 import "general.proto";
 import "google/api/annotations.proto";
 import "proto/webitel/option.proto";
 
-// EmailThreads serves the operator decisions about an email conversation.
-service EmailThreads {
+option go_package = "github.com/webitel/webitel-emails/api/email/v1;emailv1";
+
+// Serves operator decisions about an email conversation.
+service EmailThreadService {
   option (option.objclass) = "email_thread";
 
-  // BindEmailThreadContact links a conversation to a contact chosen by an
-  // operator. It outranks automatic contact resolution, including a later one.
-  // The contact itself is created in Contacts, under the operator's own session.
+  // Links a conversation to a contact chosen by an operator. It outranks
+  // automatic contact resolution, including a later one. The contact itself is
+  // created in Contacts, under the operator's own session.
   rpc BindEmailThreadContact(BindEmailThreadContactRequest) returns (BindEmailThreadContactResponse) {
     option (google.api.http) = {
       put: "/v1/email/threads/{thread_id}/contact"
@@ -23,66 +24,50 @@ service EmailThreads {
     option (option.access) = ACTION_UPDATE;
   }
 
-  // UnbindEmailThreadContact removes the contact of a conversation and keeps it
-  // that way: automatic resolution never writes over an unlinked conversation.
+  // Removes the contact of a conversation and keeps it that way: automatic
+  // resolution never writes over an unlinked conversation.
   rpc UnbindEmailThreadContact(UnbindEmailThreadContactRequest) returns (UnbindEmailThreadContactResponse) {
-    option (google.api.http) = {
-      delete: "/v1/email/threads/{thread_id}/contact"
-    };
+    option (google.api.http) = {delete: "/v1/email/threads/{thread_id}/contact"};
     option (option.access) = ACTION_UPDATE;
   }
 
-  // ListEmailThreads returns the conversations the caller handles now, took into
-  // work earlier or started with an outbound email. Nothing else is listed.
-  rpc ListEmailThreads(ListEmailThreadsRequest) returns (EmailThreadList) {
-    option (google.api.http) = {
-      get: "/v1/email/threads"
-    };
+  // Returns the conversations the caller handles now, took into work earlier or
+  // started with an outbound email. Nothing else is listed.
+  rpc ListEmailThreads(ListEmailThreadsRequest) returns (ListEmailThreadsResponse) {
+    option (google.api.http) = {get: "/v1/email/threads"};
     option (option.access) = ACTION_READ;
   }
 
-  // LocateEmailThread returns one conversation visible to the caller, without
-  // its messages. Any other conversation is reported as not found.
-  rpc LocateEmailThread(LocateEmailThreadRequest) returns (EmailThread) {
-    option (google.api.http) = {
-      get: "/v1/email/threads/{thread_id}"
-    };
+  // Returns one conversation visible to the caller, without its messages. Any
+  // other conversation is reported as not found.
+  rpc GetEmailThread(GetEmailThreadRequest) returns (GetEmailThreadResponse) {
+    option (google.api.http) = {get: "/v1/email/threads/{thread_id}"};
     option (option.access) = ACTION_READ;
   }
 
-  // ListEmailThreadMessages returns the complete emails of a visible
-  // conversation; the HTML body is always sanitized.
-  rpc ListEmailThreadMessages(ListEmailThreadMessagesRequest) returns (EmailMessageList) {
-    option (google.api.http) = {
-      get: "/v1/email/threads/{thread_id}/messages"
-    };
+  // Returns the complete emails of a visible conversation; the HTML body is
+  // always sanitized.
+  rpc ListEmailThreadMessages(ListEmailThreadMessagesRequest) returns (ListEmailThreadMessagesResponse) {
+    option (google.api.http) = {get: "/v1/email/threads/{thread_id}/messages"};
     option (option.access) = ACTION_READ;
   }
 
-  // LocateEmailThreadMessage returns one complete email of a visible
-  // conversation.
-  rpc LocateEmailThreadMessage(LocateEmailThreadMessageRequest) returns (EmailMessage) {
-    option (google.api.http) = {
-      get: "/v1/email/threads/{thread_id}/messages/{message_id}"
-    };
+  // Returns one complete email of a visible conversation.
+  rpc GetEmailThreadMessage(GetEmailThreadMessageRequest) returns (GetEmailThreadMessageResponse) {
+    option (google.api.http) = {get: "/v1/email/threads/{thread_id}/messages/{message_id}"};
     option (option.access) = ACTION_READ;
   }
 
-  // GetEmailAttachmentLink returns a short-lived download link to a stored
-  // attachment of a visible email.
+  // Returns a short-lived download link to a stored attachment of a visible
+  // email.
   rpc GetEmailAttachmentLink(GetEmailAttachmentLinkRequest) returns (GetEmailAttachmentLinkResponse) {
-    option (google.api.http) = {
-      get: "/v1/email/threads/{thread_id}/messages/{message_id}/attachments/{attachment_id}/link"
-    };
+    option (google.api.http) = {get: "/v1/email/threads/{thread_id}/messages/{message_id}/attachments/{attachment_id}/link"};
     option (option.access) = ACTION_READ;
   }
 
-  // ListEmailThreadActions returns the recorded transitions of a visible
-  // conversation, oldest first.
-  rpc ListEmailThreadActions(ListEmailThreadActionsRequest) returns (EmailThreadActionList) {
-    option (google.api.http) = {
-      get: "/v1/email/threads/{thread_id}/actions"
-    };
+  // Returns the recorded transitions of a visible conversation, oldest first.
+  rpc ListEmailThreadActions(ListEmailThreadActionsRequest) returns (ListEmailThreadActionsResponse) {
+    option (google.api.http) = {get: "/v1/email/threads/{thread_id}/actions"};
     option (option.access) = ACTION_READ;
   }
 
@@ -133,25 +118,25 @@ service EmailThreads {
   }
 }
 
-// BindEmailThreadContactRequest selects a conversation and the contact to link.
+// Request to link a conversation to a contact.
 message BindEmailThreadContactRequest {
-  int64 thread_id = 1;
-  // Identifier of an existing contact of the same domain.
-  int64 contact_id = 2;
+  // Conversation id.
+  int64 thread_id = 1 [(buf.validate.field).int64.gt = 0];
+  // Id of an existing contact of the same domain.
+  int64 contact_id = 2 [(buf.validate.field).int64.gt = 0];
 }
 
-// BindEmailThreadContactResponse confirms the binding.
-message BindEmailThreadContactResponse {
-}
+// Empty response of a linked conversation.
+message BindEmailThreadContactResponse {}
 
-// UnbindEmailThreadContactRequest selects the conversation to unlink.
+// Request to remove the contact of a conversation.
 message UnbindEmailThreadContactRequest {
-  int64 thread_id = 1;
+  // Conversation id.
+  int64 thread_id = 1 [(buf.validate.field).int64.gt = 0];
 }
 
-// UnbindEmailThreadContactResponse confirms the removal.
-message UnbindEmailThreadContactResponse {
-}
+// Empty response of an unlinked conversation.
+message UnbindEmailThreadContactResponse {}
 
 // EmailThreadStatus is the processing status of a conversation, projected from
 // the Email attempts of call_center.
@@ -355,15 +340,20 @@ message ListEmailThreadsRequest {
   int64 contact_id = 7;
 }
 
-// EmailThreadList is a page of conversations.
-message EmailThreadList {
+// Page of conversations.
+message ListEmailThreadsResponse {
   repeated EmailThread items = 1;
   bool next = 2;
 }
 
-// LocateEmailThreadRequest selects a conversation.
-message LocateEmailThreadRequest {
+// GetEmailThreadRequest selects a conversation.
+message GetEmailThreadRequest {
   int64 thread_id = 1;
+}
+
+// Conversation visible to the caller.
+message GetEmailThreadResponse {
+  EmailThread email_thread = 1;
 }
 
 // EmailBounce describes a delivery failure report.
@@ -442,18 +432,23 @@ message ListEmailThreadMessagesRequest {
   EmailMessageOrder order = 4;
 }
 
-// EmailMessageList is a page of emails. Pages never repeat an email; one completed
-// later with an earlier time shows up when read again from the start.
-message EmailMessageList {
+// Page of emails. Pages never repeat an email; one completed later with an
+// earlier time shows up when read again from the start.
+message ListEmailThreadMessagesResponse {
   repeated EmailMessage items = 1;
   bool next = 2;
   string next_cursor = 3;
 }
 
-// LocateEmailThreadMessageRequest selects one email of a conversation.
-message LocateEmailThreadMessageRequest {
+// GetEmailThreadMessageRequest selects one email of a conversation.
+message GetEmailThreadMessageRequest {
   int64 thread_id = 1;
   int64 message_id = 2;
+}
+
+// Complete email of a visible conversation.
+message GetEmailThreadMessageResponse {
+  EmailMessage email_message = 1;
 }
 
 // GetEmailAttachmentLinkRequest selects one stored attachment of an email.
@@ -504,8 +499,8 @@ message EmailThreadAction {
   string comment = 12;
 }
 
-// EmailThreadActionList is a page of actions.
-message EmailThreadActionList {
+// Page of actions.
+message ListEmailThreadActionsResponse {
   repeated EmailThreadAction items = 1;
   bool next = 2;
   string next_cursor = 3;
