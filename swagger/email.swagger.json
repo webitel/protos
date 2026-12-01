@@ -21,6 +21,40 @@
     "application/json"
   ],
   "paths": {
+    "/v1/email/attachments": {
+      "post": {
+        "summary": "Stores a file for an outbound email and returns its one-time reference.\nRequires read and either create or update. Errors:\nemail.outbound.disabled, email.attachment.invalid, email.attachment.too_large,\nemail.attachment.rejected, email.attachment.upload_busy, email.storage.unavailable.",
+        "operationId": "UploadEmailAttachment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.UploadEmailAttachmentResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "UploadEmailAttachmentRequest is a file for an outbound email.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.UploadEmailAttachmentRequest"
+            }
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
     "/v1/email/profiles": {
       "get": {
         "summary": "Returns a page of email profiles of the caller's domain.",
@@ -405,9 +439,32 @@
         ]
       }
     },
+    "/v1/email/sender_profiles": {
+      "get": {
+        "summary": "Returns the profiles a new email may be sent from.",
+        "operationId": "ListEmailSenderProfiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.ListEmailSenderProfilesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
     "/v1/email/threads": {
       "get": {
-        "summary": "Returns the conversations the caller handles now or took into work earlier.\nNothing else in the domain is listed.",
+        "summary": "Returns the conversations the caller handles now, took into work earlier or\nstarted with an outbound email. Nothing else is listed.",
         "operationId": "ListEmailThreads",
         "responses": {
           "200": {
@@ -497,6 +554,38 @@
             "required": false,
             "type": "string",
             "format": "int64"
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      },
+      "post": {
+        "summary": "Starts a processed conversation with an outbound email and queues it for\nSMTP. Errors: email.outbound.disabled,\nemail.profile.send_unavailable, email.message.invalid_contact_mode,\nemail.message.request_conflict.",
+        "operationId": "CreateEmailThread",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.CreateEmailThreadResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "CreateEmailThreadRequest is a new outbound email.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.CreateEmailThreadRequest"
+            }
           }
         ],
         "tags": [
@@ -712,6 +801,44 @@
         "tags": [
           "EmailThreadService"
         ]
+      },
+      "post": {
+        "summary": "Adds an outbound email to a conversation and queues it for SMTP; it never\nchanges the attempt. Allowed to the current agent after Take or, with\nattempt_id 0, to a participant of a processed conversation without an\nagent. Errors: email.outbound.disabled, email.thread.reply_not_allowed,\nemail.thread.attempt_version_conflict, email.thread.reply_parent_not_found,\nemail.profile.send_unavailable, email.message.request_conflict.",
+        "operationId": "SendEmailReply",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.SendEmailReplyResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.EmailThreadService.SendEmailReplyBody"
+            }
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
       }
     },
     "/v1/email/threads/{thread_id}/messages/{message_id}": {
@@ -865,6 +992,42 @@
       },
       "description": "Created email profile."
     },
+    "webitel.email.v1.CreateEmailThreadRequest": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "description": "Client UUID; the same intent keeps the same id."
+        },
+        "profile_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "contact_mode": {
+          "$ref": "#/definitions/webitel.email.v1.EmailContactMode"
+        },
+        "contact_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "message": {
+          "$ref": "#/definitions/webitel.email.v1.InputEmailMessage"
+        }
+      },
+      "description": "CreateEmailThreadRequest is a new outbound email."
+    },
+    "webitel.email.v1.CreateEmailThreadResponse": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "$ref": "#/definitions/webitel.email.v1.EmailThread"
+        },
+        "message": {
+          "$ref": "#/definitions/webitel.email.v1.EmailMessage"
+        }
+      },
+      "description": "CreateEmailThreadResponse is the new conversation and its first email."
+    },
     "webitel.email.v1.DeleteEmailProfileResponse": {
       "type": "object",
       "description": "Empty response of a deleted email profile."
@@ -986,6 +1149,16 @@
       },
       "description": "Result of a connection test of one protocol."
     },
+    "webitel.email.v1.EmailContactMode": {
+      "type": "string",
+      "enum": [
+        "EMAIL_CONTACT_MODE_UNSPECIFIED",
+        "EMAIL_CONTACT_MODE_LINK",
+        "EMAIL_CONTACT_MODE_NONE"
+      ],
+      "default": "EMAIL_CONTACT_MODE_UNSPECIFIED",
+      "description": "EmailContactMode is the operator's confirmed contact of a new conversation.\n\n - EMAIL_CONTACT_MODE_UNSPECIFIED: Rejected.\n - EMAIL_CONTACT_MODE_LINK: contact_id is required.\n - EMAIL_CONTACT_MODE_NONE: No contact; contact_id must be 0."
+    },
     "webitel.email.v1.EmailContactResolutionState": {
       "type": "string",
       "enum": [
@@ -999,6 +1172,34 @@
       ],
       "default": "EMAIL_CONTACT_RESOLUTION_STATE_UNSPECIFIED",
       "description": "EmailContactResolutionState tells why a conversation has or has no contact."
+    },
+    "webitel.email.v1.EmailDeliveryError": {
+      "type": "string",
+      "enum": [
+        "EMAIL_DELIVERY_ERROR_UNSPECIFIED",
+        "EMAIL_DELIVERY_ERROR_AUTH",
+        "EMAIL_DELIVERY_ERROR_RECIPIENT_REJECTED",
+        "EMAIL_DELIVERY_ERROR_MESSAGE_TOO_LARGE",
+        "EMAIL_DELIVERY_ERROR_CONNECTION",
+        "EMAIL_DELIVERY_ERROR_PROFILE_UNAVAILABLE",
+        "EMAIL_DELIVERY_ERROR_REJECTED",
+        "EMAIL_DELIVERY_ERROR_TEMPORARY_FAILURE",
+        "EMAIL_DELIVERY_ERROR_INTERRUPTED",
+        "EMAIL_DELIVERY_ERROR_UNKNOWN_RESULT"
+      ],
+      "default": "EMAIL_DELIVERY_ERROR_UNSPECIFIED",
+      "description": "EmailDeliveryError tells why the delivery failed.\n\n - EMAIL_DELIVERY_ERROR_UNKNOWN_RESULT: The server may have accepted the email."
+    },
+    "webitel.email.v1.EmailDeliveryStatus": {
+      "type": "string",
+      "enum": [
+        "EMAIL_DELIVERY_STATUS_UNSPECIFIED",
+        "EMAIL_DELIVERY_STATUS_PENDING",
+        "EMAIL_DELIVERY_STATUS_SENT",
+        "EMAIL_DELIVERY_STATUS_FAILED"
+      ],
+      "default": "EMAIL_DELIVERY_STATUS_UNSPECIFIED",
+      "description": "EmailDeliveryStatus is the SMTP delivery of an outbound email.\n\n - EMAIL_DELIVERY_STATUS_UNSPECIFIED: Inbound emails."
     },
     "webitel.email.v1.EmailInlineContentStatus": {
       "type": "string",
@@ -1048,7 +1249,7 @@
             "type": "object",
             "$ref": "#/definitions/webitel.email.v1.EmailAddress"
           },
-          "description": "Blind copy recipients are never returned."
+          "description": "Blind copy recipients are returned only in bcc, to the author of an\noutbound email."
         },
         "sender": {
           "type": "array",
@@ -1109,6 +1310,32 @@
             "type": "object",
             "$ref": "#/definitions/webitel.email.v1.EmailAttachment"
           }
+        },
+        "author": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Set for an outbound email only."
+        },
+        "bcc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          }
+        },
+        "delivery_status": {
+          "$ref": "#/definitions/webitel.email.v1.EmailDeliveryStatus"
+        },
+        "delivery_error_code": {
+          "$ref": "#/definitions/webitel.email.v1.EmailDeliveryError"
+        },
+        "delivery_error": {
+          "type": "string",
+          "description": "Short text chosen by the code; never the raw SMTP reply."
+        },
+        "delivered_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds of the SMTP acceptance."
         }
       },
       "description": "EmailMessage is one complete email. Times are Unix milliseconds."
@@ -1210,6 +1437,10 @@
           "$ref": "#/definitions/general.Lookup",
           "description": "Output only. User who last updated the profile.",
           "readOnly": true
+        },
+        "allow_send": {
+          "type": "boolean",
+          "description": "New emails may be sent from this profile. Defaults to false."
         },
         "imap": {
           "$ref": "#/definitions/webitel.email.v1.EmailProfile.ImapServer",
@@ -1416,6 +1647,29 @@
       "type": "object",
       "description": "Request to test the saved settings of an email profile."
     },
+    "webitel.email.v1.EmailSenderProfile": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        },
+        "email_address": {
+          "type": "string"
+        },
+        "sender_name": {
+          "type": "string"
+        },
+        "signature": {
+          "type": "string",
+          "description": "Plain text, with variables filled for the caller."
+        }
+      },
+      "description": "EmailSenderProfile is a profile a new email may be sent from."
+    },
     "webitel.email.v1.EmailThread": {
       "type": "object",
       "properties": {
@@ -1496,6 +1750,10 @@
         "workspace_version": {
           "type": "string",
           "format": "int64"
+        },
+        "reply_signature": {
+          "type": "string",
+          "description": "Plain text signature of the profile, with variables filled for the caller."
         }
       },
       "description": "EmailThread is a conversation visible to the caller. Times are Unix\nmilliseconds; zero ids and times mean the value is absent."
@@ -1508,7 +1766,7 @@
         "EMAIL_THREAD_ACCESS_HISTORY"
       ],
       "default": "EMAIL_THREAD_ACCESS_UNSPECIFIED",
-      "description": "EmailThreadAccess tells why the caller sees a conversation.\n\n - EMAIL_THREAD_ACCESS_CURRENT: The caller is the agent currently responsible for the conversation.\n - EMAIL_THREAD_ACCESS_HISTORY: The caller took the conversation into work earlier; read only."
+      "description": "EmailThreadAccess tells why the caller sees a conversation.\n\n - EMAIL_THREAD_ACCESS_CURRENT: The caller is the agent currently responsible for the conversation.\n - EMAIL_THREAD_ACCESS_HISTORY: The caller took the conversation into work earlier or started it with an\noutbound email. SendEmailReply decides whether the caller may reply."
     },
     "webitel.email.v1.EmailThreadAction": {
       "type": "object",
@@ -1611,6 +1869,33 @@
       },
       "description": "Request to link a conversation to a contact."
     },
+    "webitel.email.v1.EmailThreadService.SendEmailReplyBody": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "description": "Client UUID; the same intent keeps the same id."
+        },
+        "attempt_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "The current attempt; 0 for a reply from history."
+        },
+        "expected_attempt_version": {
+          "type": "string",
+          "format": "int64"
+        },
+        "in_reply_to_message_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "0 picks the parent by the default rule."
+        },
+        "message": {
+          "$ref": "#/definitions/webitel.email.v1.InputEmailMessage"
+        }
+      },
+      "description": "SendEmailReplyRequest is a reply in a conversation."
+    },
     "webitel.email.v1.EmailThreadStatus": {
       "type": "string",
       "enum": [
@@ -1666,6 +1951,53 @@
       },
       "description": "Conversation visible to the caller."
     },
+    "webitel.email.v1.InputEmailMessage": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          },
+          "description": "At least one."
+        },
+        "cc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          }
+        },
+        "bcc": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailAddress"
+          },
+          "description": "SMTP envelope only, never a header."
+        },
+        "subject": {
+          "type": "string",
+          "description": "A reply gets \"Re: \" once."
+        },
+        "body_html": {
+          "type": "string"
+        },
+        "body_text": {
+          "type": "string",
+          "description": "Empty: derived from body_html."
+        },
+        "attachment_references": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "One-time attachment references."
+        }
+      },
+      "description": "InputEmailMessage is the content of an outbound email."
+    },
     "webitel.email.v1.ListEmailProfilesResponse": {
       "type": "object",
       "properties": {
@@ -1683,6 +2015,19 @@
         }
       },
       "description": "Page of email profiles."
+    },
+    "webitel.email.v1.ListEmailSenderProfilesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailSenderProfile"
+          }
+        }
+      },
+      "description": "Profiles available to the caller."
     },
     "webitel.email.v1.ListEmailThreadActionsResponse": {
       "type": "object",
@@ -1738,6 +2083,15 @@
       },
       "description": "Page of conversations."
     },
+    "webitel.email.v1.SendEmailReplyResponse": {
+      "type": "object",
+      "properties": {
+        "email_message": {
+          "$ref": "#/definitions/webitel.email.v1.EmailMessage"
+        }
+      },
+      "description": "Email added to the conversation."
+    },
     "webitel.email.v1.StartEmailProfileOAuthResponse": {
       "type": "object",
       "properties": {
@@ -1779,6 +2133,48 @@
         }
       },
       "description": "Updated email profile."
+    },
+    "webitel.email.v1.UploadEmailAttachmentRequest": {
+      "type": "object",
+      "properties": {
+        "file_name": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string",
+          "description": "Empty is application/octet-stream."
+        },
+        "content": {
+          "type": "string",
+          "format": "byte"
+        }
+      },
+      "description": "UploadEmailAttachmentRequest is a file for an outbound email."
+    },
+    "webitel.email.v1.UploadEmailAttachmentResponse": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "type": "string"
+        },
+        "file_name": {
+          "type": "string",
+          "description": "As stored, after cleanup."
+        },
+        "mime_type": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "format": "int64"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds; an unused reference expires then."
+        }
+      },
+      "description": "Stored file the caller may attach once."
     }
   }
 }
