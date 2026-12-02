@@ -2,12 +2,12 @@ syntax = "proto3";
 
 package webitel.im.service.auth.v1;
 
+import "google/protobuf/wrappers.proto";
+import "service/auth/v1/voip.proto";
 import "service/auth/v1/contact.proto";
 import "service/auth/v1/device.proto";
 import "service/auth/v1/identity.proto";
 import "service/auth/v1/token.proto";
-
-import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/webitel/im-account-service/proto/gen/im/service/auth/v1;authpb";
 
@@ -35,16 +35,20 @@ message Authorization {
   // Webitel permission ids granted to the authorized user (e.g. "im_read_all").
   // Set only for Webitel (X-Webitel-Access) authorization.
   repeated string permissions = 10;
+  // OPTIONAL. VoIP / SIP account of this session (device).
+  // Issued only for the external Contact session ([access_token] with the "voip"
+  // scope, or Application JWT), while calls are enabled for the Application.
+  VoipAccount voip = 11;
 }
 
 message AuthorizationList {
   // List of Session(s).
   repeated Authorization data = 1;
-  
+
   // // List of Device(s), mentioned in sessions
   // repeated Device devices = 2;
   // repeated Application apps = 3;
-  
+
   // Current page number.
   int32 page = 5;
   // Has more results ?
@@ -52,7 +56,6 @@ message AuthorizationList {
 }
 
 message GetAuthorizationRequest {
-
   // Page number. Offset previous pages
   int32 page = 1;
   // Size number. Limit records per page
@@ -67,4 +70,5 @@ message GetAuthorizationRequest {
   InputContact contact = 14; // account.(user).id
 
   google.protobuf.BoolValue push = 15; // [ONLY] With PUSH registration ?
+  google.protobuf.BoolValue voip = 16; // [ONLY] With VoIP PUSH registration ?
 }
