@@ -124,9 +124,13 @@ message ReadAgentAbsenceResponse {
 
 message SearchAgentAbsenceRequest {
   int64 agent_id = 1;
-  optional int32 page = 2;
-  optional int32 size = 3;
-  optional string sort = 4;
+  optional int32 page = 2 [(buf.validate.field).int32.gt = 0];
+  optional int32 size = 3 [(buf.validate.field).int32.gt = 0];
+
+  // +absent_at when absent.
+  optional string sort = 4 [(buf.validate.field).string = {
+    in: ["+absent_at", "-absent_at"]
+  }];
 }
 
 message SearchAgentAbsenceResponse {
