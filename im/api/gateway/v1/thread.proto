@@ -432,7 +432,12 @@ message SearchLeftRequest {
   // Sorting field.
   // Optional "+" or "-" prefix indicates ascending or descending order.
   // Example: "-created_at", "subject"
-  // Sort-only keys: "channel_name", "queue_name" (threads without a value sort last).
+  // Each item is one membership period of the caller: "created_at" is when the caller
+  // joined (Started at), "updated_at" is when they left (Ended at), "subject" is the
+  // chat name as the caller saw it.
+  // Sort-only keys: "channel_name", "queue_name" (threads without a value sort last),
+  // "duration" (updated_at - created_at of the period).
+  // Default: "-updated_at".
   string sort = 3 [
     (buf.validate.field).string.pattern = "^[+-]?[a-z_]+$",
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
@@ -456,6 +461,13 @@ message SearchLeftRequest {
 
   // Filter by thread IDs (the real thread id, see Thread.thread_id).
   repeated string ids = 6 [(buf.validate.field).repeated.items.string.uuid = true];
+
+  // Case-insensitive substring match against the chat name as the caller saw it
+  // (Thread.subject in the response).
+  string q = 7 [(buf.validate.field).string = {
+    min_len: 0
+    max_len: 256
+  }];
 }
 
 message SearchLeftResponse {
