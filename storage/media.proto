@@ -30,6 +30,20 @@ service MediaFileService {
     }
 
     rpc ReadMediaFileNA(ReadMediaFileRequest) returns (MediaFile) {}
+
+    // Personal greetings of the current agent user
+    rpc SearchPersonalGreeting (SearchPersonalGreetingRequest) returns (ListMedia) {
+        option (google.api.http) = {
+            get: "/storage/media/personal_greetings"
+        };
+    }
+}
+
+enum MediaFileSource {
+    UnknownSource = 0;
+    UploadSource = 1;
+    TtsSource = 2;
+    PersonalGreetingSource = 3;
 }
 
 message DeleteMediaFileRequest {
@@ -53,7 +67,7 @@ message MediaFile {
     string name = 6;
     int64 size = 7;
     string mime_type = 8;
-
+    MediaFileSource source = 9;
 }
 
 message SearchMediaFileRequest {
@@ -65,6 +79,13 @@ message SearchMediaFileRequest {
     repeated string fields = 5;
 
     repeated uint32 id = 6;
+}
+
+message SearchPersonalGreetingRequest {
+    int32 page = 1;
+    int32 size = 2;
+    string sort = 3;
+    repeated string fields = 4;
 }
 
 message ListMedia {
