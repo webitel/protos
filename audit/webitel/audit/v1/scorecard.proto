@@ -85,7 +85,8 @@ message Scorecard {
   repeated Item items = 9;
   // On input only id is read.
   repeated general.Lookup teams = 10;
-  // Output only. False once the scorecard has evaluations: types and items are frozen and it cannot be deleted.
+  // Output only. False once the scorecard has evaluations: types and items are frozen (only group names and
+  // criterion descriptions can change) and the scorecard cannot be deleted.
   bool editable = 11;
   // At least one on write.
   repeated InteractionType types = 12 [(buf.validate.field).repeated = {
@@ -124,11 +125,7 @@ message Criterion {
   ];
   string text = 2 [(buf.validate.field).string = {min_len: 1, max_len: 2000}];
   string description = 3 [(buf.validate.field).string.max_len = 10000];
-  // Ignored for Yes: a Yes criterion is never required.
-  bool required = 4;
-  bool allow_na = 5;
-  // 1.00 to 10.00, at most two decimals; always sent, saved as 1 for Yes.
-  double weight = 6 [(buf.validate.field).double = {gte: 1, lte: 10}];
+  bool allow_na = 4;
 
   oneof kind {
     option (buf.validate.oneof).required = true;
@@ -149,6 +146,9 @@ message Score {
   ScoreRange scale = 1 [(buf.validate.field).required = true];
   // Comment is required when the score is at or below this value; unset = comment is optional.
   optional int32 comment_threshold = 2;
+  bool required = 3;
+  // 1.00 to 10.00, at most two decimals.
+  double weight = 4 [(buf.validate.field).double = {gte: 1, lte: 10}];
 }
 
 message ScoreRange {
@@ -173,6 +173,9 @@ message Choice {
 
   // 1 to 50 options, in display order.
   repeated Option options = 1 [(buf.validate.field).repeated = {min_items: 1, max_items: 50}];
+  bool required = 2;
+  // 1.00 to 10.00, at most two decimals.
+  double weight = 3 [(buf.validate.field).double = {gte: 1, lte: 10}];
 }
 
 message Option {
@@ -189,8 +192,14 @@ message Option {
 }
 
 message Yes {
+  option (buf.validate.message).cel = {
+    id: "yes.critical_comment"
+    message: "comment_required must be set for a critical criterion"
+    expression: "!this.critical || this.comment_required"
+  };
+
   bool critical = 1;
-  // Always true when critical is set.
+  // Required when critical is set.
   bool comment_required = 2;
 }
 
@@ -240,7 +249,8 @@ message SearchScorecardsRequest {
   // Comma-separated: id, name, description, enabled, editable, created_at, updated_at; "-" prefix for descending.
   // Empty sorts by -created_at.
   string sort = 4;
-  // "teams" and "items" are returned only when listed; empty returns all except items.
+  // Empty returns every field except items. Otherwise scalar fields always come back, teams and items only when
+  // listed; with items, size is at most 50.
   repeated string fields = 5;
 
   repeated int64 ids = 6;

@@ -60,14 +60,14 @@
           },
           {
             "name": "sort",
-            "description": "Comma-separated: id, name, description, enabled, editable, created_at, updated_at; \"-\" prefix for descending.\nEmpty sorts by -created_at.",
+            "description": "Comma-separated: id, name, description, enabled, editable, created_at, updated_at; \"-\" prefix for descending.\nEmpty sorts by -created_at; with user_id set, empty puts the forms of the user's teams first, then sorts by name.",
             "in": "query",
             "required": false,
             "type": "string"
           },
           {
             "name": "fields",
-            "description": "\"teams\" and \"items\" are returned only when listed; empty returns all except items.",
+            "description": "Empty returns every field except items. Otherwise scalar fields always come back, teams and items only when\nlisted; with items, size is at most 50.",
             "in": "query",
             "required": false,
             "type": "array",
@@ -321,6 +321,14 @@
             "$ref": "#/definitions/webitel.audit.v1.Option"
           },
           "description": "1 to 50 options, in display order."
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "weight": {
+          "type": "number",
+          "format": "double",
+          "description": "1.00 to 10.00, at most two decimals."
         }
       }
     },
@@ -345,17 +353,8 @@
         "description": {
           "type": "string"
         },
-        "required": {
-          "type": "boolean",
-          "description": "Ignored for Yes: a Yes criterion is never required."
-        },
         "allow_na": {
           "type": "boolean"
-        },
-        "weight": {
-          "type": "number",
-          "format": "double",
-          "description": "1.00 to 10.00, at most two decimals; always sent, saved as 1 for Yes."
         },
         "score": {
           "$ref": "#/definitions/webitel.audit.v1.Score"
@@ -453,6 +452,14 @@
           "type": "integer",
           "format": "int32",
           "description": "Comment is required when the score is at or below this value; unset = comment is optional."
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "weight": {
+          "type": "number",
+          "format": "double",
+          "description": "1.00 to 10.00, at most two decimals."
         }
       }
     },
@@ -530,7 +537,7 @@
         },
         "editable": {
           "type": "boolean",
-          "description": "Output only. False once the scorecard has evaluations: types and items are frozen and it cannot be deleted.",
+          "description": "Output only. False once the scorecard has evaluations: types and items are frozen (only group names and\ncriterion descriptions can change) and the scorecard cannot be deleted.",
           "readOnly": true
         },
         "types": {
@@ -573,9 +580,10 @@
         },
         "comment_required": {
           "type": "boolean",
-          "description": "Always true when critical is set."
+          "description": "Required when critical is set."
         }
-      }
+      },
+      "description": "A Yes criterion is never required and has no weight."
     }
   }
 }
