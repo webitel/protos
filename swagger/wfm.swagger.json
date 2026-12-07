@@ -15,6 +15,9 @@
       "name": "AgentWorkingScheduleService"
     },
     {
+      "name": "WorkingScheduleService"
+    },
+    {
       "name": "ForecastCalculationService"
     },
     {
@@ -25,9 +28,6 @@
     },
     {
       "name": "WorkingConditionService"
-    },
-    {
-      "name": "WorkingScheduleService"
     }
   ],
   "consumes": [
@@ -849,6 +849,33 @@
         ]
       }
     },
+    "/wfm/lookups/forecast_calculation/execute": {
+      "post": {
+        "summary": "Runs the procedure of a form, saved or not, to check what it returns. The first argument is\nalways the caller's domain id, which the form cannot set, and the procedure must filter by it.\nThe form's arguments follow in their order: $__teamId() - team_id; $__timeFrom() and\n$__timeTo() - the start of the first day of date and the start of the day after the last one,\nin time_zone; $__timezone() - time_zone; any other argument as text. team_id is read as the\ncaller, so a team of another domain is not found. Refusals:\nstorage.forecast_calculation.procedure (404) and procedure_ambiguous - no or several such functions in schema wfm; timeout, read_only,\ntoo_many_rows (more than 10000 hours) - the procedure ran too long, wrote or returned too\nmuch; busy (503) - no free connection to the forecast database.",
+        "operationId": "ForecastCalculationService_ExecuteForecastCalculation",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmExecuteForecastCalculationResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/wfmExecuteForecastCalculationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "ForecastCalculationService"
+        ]
+      }
+    },
     "/wfm/lookups/forecast_calculation/{id}": {
       "get": {
         "operationId": "ForecastCalculationService_ReadForecastCalculation",
@@ -898,52 +925,6 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "type": "string",
-            "format": "int64"
-          }
-        ],
-        "tags": [
-          "ForecastCalculationService"
-        ]
-      }
-    },
-    "/wfm/lookups/forecast_calculation/{id}/execute": {
-      "get": {
-        "operationId": "ForecastCalculationService_ExecuteForecastCalculation",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/wfmExecuteForecastCalculationResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "team_id",
-            "in": "query",
-            "required": false,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "forecast_data.from",
-            "in": "query",
-            "required": false,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "forecast_data.to",
-            "in": "query",
-            "required": false,
             "type": "string",
             "format": "int64"
           }
@@ -2199,19 +2180,6 @@
         }
       }
     },
-    "ExecuteForecastCalculationResponseForecast": {
-      "type": "object",
-      "properties": {
-        "timestamp": {
-          "type": "string",
-          "format": "int64"
-        },
-        "agents": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
-    },
     "wfmAbsence": {
       "type": "object",
       "properties": {
@@ -2740,6 +2708,31 @@
       },
       "description": "DeletedShift is a shift an absence deleted."
     },
+    "wfmExecuteForecastCalculationRequest": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/definitions/wfmForecastCalculation",
+          "description": "The form as it is; only procedure and args are used."
+        },
+        "team_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "date": {
+          "$ref": "#/definitions/wfmDateRange"
+        },
+        "time_zone": {
+          "type": "string",
+          "description": "IANA name, such as \"Europe/Kyiv\"."
+        },
+        "size": {
+          "type": "integer",
+          "format": "int32",
+          "description": "How many hours to return; 20 when absent."
+        }
+      }
+    },
     "wfmExecuteForecastCalculationResponse": {
       "type": "object",
       "properties": {
@@ -2747,21 +2740,14 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/ExecuteForecastCalculationResponseForecast"
-          }
-        }
-      }
-    },
-    "wfmFilterBetween": {
-      "type": "object",
-      "properties": {
-        "from": {
-          "type": "string",
-          "format": "int64"
+            "$ref": "#/definitions/wfmForecastHour"
+          },
+          "description": "The first size hours, in time order; date is the day in time_zone."
         },
-        "to": {
+        "total": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "description": "All the hours the procedure returned."
         }
       }
     },
