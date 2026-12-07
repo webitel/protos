@@ -120,6 +120,23 @@ service WorkingScheduleService {
     };
   }
 
+  // Queues planning and returns the job; writes refuse with storage.working_schedule.planning
+  // until it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,
+  // no_working_conditions; service.working_schedule.empty_forecast_calculation.
+  rpc PlanWorkingSchedule(PlanWorkingScheduleRequest) returns (PlanWorkingScheduleResponse) {
+    option (option.access) = ACTION_UPDATE;
+    option (google.api.http) = {
+      post: "/wfm/lookups/working_schedules/{id}/plan"
+      body: "*"
+    };
+  }
+
+  // Cancels the queued or running job. Refusals: storage.job.finished.
+  rpc CancelWorkingSchedulePlanning(CancelWorkingSchedulePlanningRequest) returns (CancelWorkingSchedulePlanningResponse) {
+    option (option.access) = ACTION_UPDATE;
+    option (google.api.http) = {delete: "/wfm/lookups/working_schedules/{id}/plan"};
+  }
+
   // Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule
   // refuses with storage.working_schedule.active until its state changes.
   rpc DeleteWorkingSchedule(DeleteWorkingScheduleRequest) returns (DeleteWorkingScheduleResponse) {
@@ -164,7 +181,9 @@ message ReadWorkingScheduleRequest {
           'created_by',
           'updated_at',
           'updated_by',
-          'etag'
+          'etag',
+          'last_planning',
+          'has_shifts'
         ]
       }
     }
@@ -353,6 +372,44 @@ message DeleteWorkingScheduleResponse {
   int64 id = 1;
 }
 
+message PlanWorkingScheduleRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  string etag = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message PlanWorkingScheduleResponse {
+  PlanningJob job = 1;
+}
+
+message CancelWorkingSchedulePlanningRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message CancelWorkingSchedulePlanningResponse {
+  PlanningJob job = 1;
+}
+
+message PlanningJob {
+  int64 id = 1;
+  PlanningJobState state = 2;
+  LookupEntity created_by = 3;
+  int64 created_at = 4;
+  int64 finished_at = 5;
+
+  // Of a failed job: service.job.timeout, service.planning.forecast_procedure,
+  // service.planning.forecast_format or service.job.failed.
+  string error_code = 6;
+}
+
+enum PlanningJobState {
+  PLANNING_JOB_STATE_UNSPECIFIED = 0;
+  PLANNING_JOB_STATE_QUEUED = 1;
+  PLANNING_JOB_STATE_RUNNING = 2;
+  PLANNING_JOB_STATE_DONE = 3;
+  PLANNING_JOB_STATE_FAILED = 4;
+  PLANNING_JOB_STATE_CANCELED = 5;
+}
+
 enum WorkingScheduleState {
   WORKING_SCHEDULE_STATE_UNSPECIFIED = 0;
   WORKING_SCHEDULE_STATE_DRAFT = 1;
@@ -418,10 +475,13 @@ message WorkingSchedule {
   repeated LookupEntity agents = 17;
   int64 total_agents = 18;
 
-  // Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState
-  // and UpdateWorkingScheduleBlockOutsideActivity require it and refuse with
+  // Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,
+  // UpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with
   // storage.working_schedule.version_conflict (409) when the schedule has changed since.
   string etag = 19;
 
   reserved 20, 21;
+
+  PlanningJob last_planning = 22;
+  bool has_shifts = 23;
 }
