@@ -3,6 +3,7 @@ syntax = "proto3";
 package webitel.im.service.thread.v1;
 
 import "buf/validate/validate.proto";
+f import "google/rpc/status.proto";
 
 option go_package = "github.com/webitel/im-thread-service/gen/go/api/v1;impb";
 
@@ -16,13 +17,17 @@ service ConversationManagement {
   // open. Idempotent for the same start_message_id.
   rpc BeginConversation(BeginConversationRequest) returns (BeginConversationResponse);
 
-  // Called by flow_manager when it lost running schemas: one item on eviction
-  // from its cache, every run of the node in one call on node start and stop.
-  // For each item, closes the lost run's conversation with FLOW_LOST when the bot
-  // is the owner and no operators are left; otherwise only marks that the flow
-  // has ended. Items are independent: one that cannot be applied is skipped
-  // and does not fail the others. Reporting a run again is a no-op.
+  // Called by flow_manager when a running schema is evicted from its cache.
+  // Closes the lost run's conversation with FLOW_LOST when the bot is the owner
+  // and no operators are left; otherwise only marks that the flow has ended.
+  // Reporting a run again is a no-op.
   rpc ReportFlowLost(ReportFlowLostRequest) returns (ReportFlowLostResponse);
+
+  // Called by flow_manager on node start and stop with every run of the node.
+  // Same as ReportFlowLost for each request, with partial success: a request
+  // that cannot be applied is returned in failed_requests and does not fail
+  // the others.
+  rpc BatchReportFlowLost(BatchReportFlowLostRequest) returns (BatchReportFlowLostResponse);
 
   // Lists the conversations of a thread, newest first.
   rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
@@ -94,18 +99,10 @@ message BeginConversationResponse {
   string conversation_id = 1;
 }
 
+// ReportFlowLostRequest is one schema run flow_manager lost. The domain is taken from the thread.
 message ReportFlowLostRequest {
-  // Lost runs. 10000 matches flow_manager's per-node run cache.
-  repeated LostFlow flows = 1 [(buf.validate.field).repeated = {
-    min_items: 1
-    max_items: 10000
-  }];
-}
-
-// LostFlow is one schema run flow_manager lost. The domain is taken from the thread.
-message LostFlow {
   option (buf.validate.message).cel = {
-    id: "lost_flow.run"
+    id: "im.flow_lost.run_required"
     message: "conversation_id or started_at is required"
     expression: "size(this.conversation_id) > 0 || this.started_at > 0"
   };
@@ -135,6 +132,21 @@ message LostFlow {
 
 message ReportFlowLostResponse {}
 
+message BatchReportFlowLostRequest {
+  // Up to 10000 requests, matching flow_manager's per-node run cache.
+  repeated ReportFlowLostRequest requests = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 10000
+  }];
+}
+
+// Fails with ABORTED instead when none of the requests could be applied.
+message BatchReportFlowLostResponse {
+  // Failed requests: key is the index in requests, value is the error
+  // ReportFlowLost would return for that request.
+  map<int32, google.rpc.Status> failed_requests = 1;
+}
+
 message ListConversationsRequest {
   string thread_id = 1 [
     (buf.validate.field).string.uuid = true,
@@ -151,7 +163,7 @@ message ListConversationsRequest {
 
   // Set by im-gateway-service for callers granted the Webitel "im_read_all"
   // permission: the thread membership check is skipped, domain_id is required.
-  optional bool system_call = 4;
+  bool system_call = 4;
 
   // Page number (1-based).
   int32 page = 5 [
@@ -189,5 +201,5 @@ message LocateConversationRequest {
   ];
 
   // Same as ListConversationsRequest.system_call.
-  optional bool system_call = 4;
+  bool system_call = 4;
 }
