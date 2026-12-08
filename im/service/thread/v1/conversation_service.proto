@@ -16,9 +16,12 @@ service ConversationManagement {
   // open. Idempotent for the same start_message_id.
   rpc BeginConversation(BeginConversationRequest) returns (BeginConversationResponse);
 
-  // Called by flow_manager when it lost a running schema (node restart, eviction).
-  // Closes the lost run's conversation with FLOW_LOST when the bot is the owner
-  // and no operators are left; otherwise only marks that the flow has ended.
+  // Called by flow_manager when it lost running schemas: one item on eviction
+  // from its cache, every run of the node in one call on node start and stop.
+  // For each item, closes the lost run's conversation with FLOW_LOST when the bot
+  // is the owner and no operators are left; otherwise only marks that the flow
+  // has ended. Items are independent: one that cannot be applied is skipped
+  // and does not fail the others. Reporting a run again is a no-op.
   rpc ReportFlowLost(ReportFlowLostRequest) returns (ReportFlowLostResponse);
 
   // Lists the conversations of a thread, newest first.
@@ -92,8 +95,17 @@ message BeginConversationResponse {
 }
 
 message ReportFlowLostRequest {
+  // Lost runs. 10000 matches flow_manager's per-node run cache.
+  repeated LostFlow flows = 1 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 10000
+  }];
+}
+
+// LostFlow is one schema run flow_manager lost. The domain is taken from the thread.
+message LostFlow {
   option (buf.validate.message).cel = {
-    id: "report_flow_lost.run"
+    id: "lost_flow.run"
     message: "conversation_id or started_at is required"
     expression: "size(this.conversation_id) > 0 || this.started_at > 0"
   };
@@ -103,24 +115,22 @@ message ReportFlowLostRequest {
     (buf.validate.field).required = true
   ];
 
-  // The thread_dialog.id of the bot member whose schema was lost.
+  // The thread_dialog.id of the bot member whose schema was lost, as in CompleteBotControl.
   string member_id = 2 [
     (buf.validate.field).string.uuid = true,
     (buf.validate.field).required = true
   ];
 
-  int32 domain_id = 3 [(buf.validate.field).int32.gt = 0];
-
   // Conversation of the lost run, as returned by BeginConversation.
   // Only this conversation is closed; a later one is left untouched.
-  string conversation_id = 4 [
+  string conversation_id = 3 [
     (buf.validate.field).string.uuid = true,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
 
   // Start of the lost run (Unix time, milliseconds), used when conversation_id
-  // is unknown: a conversation opened after it is left untouched.
-  int64 started_at = 5 [(buf.validate.field).int64.gte = 0];
+  // is unknown (BeginConversation failed): a conversation opened after it is left untouched.
+  int64 started_at = 4 [(buf.validate.field).int64.gte = 0];
 }
 
 message ReportFlowLostResponse {}
