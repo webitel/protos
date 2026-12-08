@@ -271,7 +271,7 @@ message ThreadSearchRequest {
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
 
-  // Page number (1-based).
+  // Page number (1-based). Ignored when cursor is set.
   int32 page = 11 [
     (buf.validate.field).int32.gte = 1,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
@@ -299,12 +299,40 @@ message ThreadSearchRequest {
   // member of, domain_ids is required.
   optional bool system_call = 16;
 
+  // Keyset pagination: next_cursor of the previous response. Unset starts from
+  // the first page. Must come from a search with the same sort.
+  ThreadSearchCursorRequest cursor = 17;
+
   // Conversation whose variables are merged into Thread.variables instead of
   // the current or last one. Valid with a single thread in ids.
-  string conversation_id = 17 [
+  string conversation_id = 18 [
     (buf.validate.field).string.uuid = true,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
+}
+
+// ThreadSearchCursorRequest marks where the previous thread search page stopped.
+message ThreadSearchCursorRequest {
+  // Unique identifier of the last thread of the previous page.
+  string id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Sort value of that thread as returned in next_cursor. Unset when the
+  // thread had no value for the sort field (e.g. no queue).
+  optional string value = 2 [(buf.validate.field).string.max_len = 1024];
+}
+
+// ThreadSearchCursorResponse marks where a thread search page stopped: the last
+// returned thread and its sort value at the time the page was read.
+message ThreadSearchCursorResponse {
+  // Unique identifier of the last returned thread.
+  string id = 1;
+
+  // Sort value of the last returned thread as text. Unset when the thread has
+  // no value for the sort field (e.g. no queue).
+  optional string value = 2;
 }
 
 // ContactIdentity addresses a contact by its external identity (issuer + subject)
@@ -352,6 +380,9 @@ message SearchThreadResponse {
 
   // The caller's GetUpdates cursor as of this read: every later change comes from GetUpdates(updates_cursor).
   string updates_cursor = 3;
+
+  // Pass as cursor to get the next page. Unset when next is false.
+  ThreadSearchCursorResponse next_cursor = 4;
 }
 
 // GetUnreadSummaryRequest asks for the unread totals of a single participant.

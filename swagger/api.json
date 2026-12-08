@@ -31008,7 +31008,7 @@
           {
             "type": "integer",
             "format": "int32",
-            "description": "Page number (1-based).",
+            "description": "Page number (1-based). Ignored when cursor is set.\nDeprecated: offset pages skip a thread whenever an already returned one\nleaves the result set (closed, transferred, read, snoozed); use cursor.",
             "name": "page",
             "in": "query"
           },
@@ -31046,6 +31046,18 @@
             "collectionFormat": "multi",
             "description": "Exclude threads the caller has tagged with any of these tags.\nIgnored when empty.",
             "name": "exclude_tags",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Unique identifier of the last thread of the previous page.",
+            "name": "cursor.id",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Sort value of that thread as returned in next_cursor. Unset when the\nthread had no value for the sort field (e.g. no queue).",
+            "name": "cursor.value",
             "in": "query"
           }
         ],
@@ -44755,6 +44767,247 @@
         }
       }
     },
+    "/v1/audit/scorecards": {
+      "get": {
+        "tags": [
+          "ScorecardService"
+        ],
+        "operationId": "SearchScorecards",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page size, up to 1000. Empty returns 10 items.",
+            "name": "size",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Case-insensitive match of the whole scorecard name or criterion text; \"*\" matches any characters.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Comma-separated: id, name, description, enabled, editable, created_at, updated_at; \"-\" prefix for descending.\nEmpty sorts by -created_at; with user_id set, empty puts the forms of the user's teams first, then sorts by name.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Empty returns every field except items. Otherwise scalar fields always come back, teams and items only when\nlisted; with items, size is at most 50.",
+            "name": "fields",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "ids",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "team_ids",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "enabled",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "editable",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "description": "Agent's user id: only forms without teams or with a team of this user, those first if sort is empty. 0 = no filter.",
+            "name": "user_id",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "enum": [
+                "INTERACTION_TYPE_UNSPECIFIED",
+                "INTERACTION_TYPE_CALL",
+                "INTERACTION_TYPE_CHAT",
+                "INTERACTION_TYPE_EMAIL"
+              ],
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "name": "types",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.SearchScorecardsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ScorecardService"
+        ],
+        "operationId": "CreateScorecard",
+        "parameters": [
+          {
+            "name": "scorecard",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.CreateScorecardResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/scorecards/{id}": {
+      "get": {
+        "tags": [
+          "ScorecardService"
+        ],
+        "operationId": "ReadScorecard",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.ReadScorecardResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ScorecardService"
+        ],
+        "summary": "DeleteScorecard deletes the scorecard permanently; refused when it has evaluations.",
+        "operationId": "DeleteScorecard",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.DeleteScorecardResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "ScorecardService"
+        ],
+        "summary": "UpdateScorecard changes the fields listed in update_mask.",
+        "operationId": "UpdateScorecard",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "scorecard",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.UpdateScorecardResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
     "/v1/kb/articles": {
       "get": {
         "tags": [
@@ -47598,6 +47851,33 @@
         }
       }
     },
+    "/wfm/lookups/forecast_calculation/execute": {
+      "post": {
+        "tags": [
+          "ForecastCalculationService"
+        ],
+        "summary": "Runs the procedure of a form, saved or not, to check what it returns. The first argument is\nalways the caller's domain id, which the form cannot set, and the procedure must filter by it.\nThe form's arguments follow in their order: $__teamId() - team_id; $__timeFrom() and\n$__timeTo() - the start of the first day of date and the start of the day after the last one,\nin time_zone; $__timezone() - time_zone; any other argument as text. team_id is read as the\ncaller, so a team of another domain is not found. Refusals:\nstorage.forecast_calculation.procedure (404) and procedure_ambiguous - no or several such functions in schema wfm; timeout, read_only,\ntoo_many_rows (more than 10000 hours) - the procedure ran too long, wrote or returned too\nmuch; busy (503) - no free connection to the forecast database.",
+        "operationId": "ForecastCalculationService_ExecuteForecastCalculation",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/wfmExecuteForecastCalculationRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmExecuteForecastCalculationResponse"
+            }
+          }
+        }
+      }
+    },
     "/wfm/lookups/forecast_calculation/{id}": {
       "get": {
         "tags": [
@@ -47650,49 +47930,6 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/wfmDeleteForecastCalculationResponse"
-            }
-          }
-        }
-      }
-    },
-    "/wfm/lookups/forecast_calculation/{id}/execute": {
-      "get": {
-        "tags": [
-          "ForecastCalculationService"
-        ],
-        "operationId": "ForecastCalculationService_ExecuteForecastCalculation",
-        "parameters": [
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "id",
-            "in": "path",
-            "required": true
-          },
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "team_id",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "forecast_data.from",
-            "in": "query"
-          },
-          {
-            "type": "string",
-            "format": "int64",
-            "name": "forecast_data.to",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/wfmExecuteForecastCalculationResponse"
             }
           }
         }
@@ -48376,8 +48613,8 @@
                       "format": "int32"
                     },
                     "workday_hours": {
-                      "type": "integer",
-                      "format": "int32"
+                      "type": "number",
+                      "format": "double"
                     },
                     "workdays_per_month": {
                       "type": "integer",
@@ -49222,19 +49459,6 @@
         "group": {
           "description": "The ID of the static group that should be assigned if the condition is met.",
           "$ref": "#/definitions/webitelContactsLookup"
-        }
-      }
-    },
-    "ExecuteForecastCalculationResponseForecast": {
-      "type": "object",
-      "properties": {
-        "agents": {
-          "type": "string",
-          "format": "int64"
-        },
-        "timestamp": {
-          "type": "string",
-          "format": "int64"
         }
       }
     },
@@ -60010,6 +60234,10 @@
         "user_agent": {
           "type": "string"
         },
+        "user_team": {
+          "description": "Current team of the call user's agent, resolved on read: the call\nkeeps no team of its own, so a later team change shows up here.\nEmpty when the user is not an agent. Lets a missed outbound call be\nrouted back to the same team.",
+          "$ref": "#/definitions/engine.Lookup"
+        },
         "variables": {
           "type": "object",
           "additionalProperties": {
@@ -68149,6 +68377,280 @@
       "description": "Empty response for satisfaction submission.",
       "type": "object"
     },
+    "webitel.audit.v1.Choice": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "description": "1 to 50 options, in display order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Option"
+          }
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "weight": {
+          "description": "1.00 to 10.00, at most two decimals.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "webitel.audit.v1.CreateScorecardResponse": {
+      "type": "object",
+      "properties": {
+        "scorecard": {
+          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+        }
+      }
+    },
+    "webitel.audit.v1.Criterion": {
+      "type": "object",
+      "properties": {
+        "allow_na": {
+          "type": "boolean"
+        },
+        "choice": {
+          "$ref": "#/definitions/webitel.audit.v1.Choice"
+        },
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "description": "Empty for a new criterion, the server issues the uuid; the uuid of an existing criterion otherwise.",
+          "type": "string"
+        },
+        "score": {
+          "$ref": "#/definitions/webitel.audit.v1.Score"
+        },
+        "text": {
+          "type": "string"
+        },
+        "yes": {
+          "$ref": "#/definitions/webitel.audit.v1.Yes"
+        }
+      }
+    },
+    "webitel.audit.v1.DeleteScorecardResponse": {
+      "type": "object"
+    },
+    "webitel.audit.v1.Group": {
+      "type": "object",
+      "properties": {
+        "criteria": {
+          "description": "Groups do not nest.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Criterion"
+          }
+        },
+        "id": {
+          "description": "Empty for a new group, the server issues the uuid; the uuid of an existing group otherwise.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Unique within the scorecard, case-sensitive.",
+          "type": "string"
+        }
+      }
+    },
+    "webitel.audit.v1.InteractionType": {
+      "type": "string",
+      "default": "INTERACTION_TYPE_UNSPECIFIED",
+      "enum": [
+        "INTERACTION_TYPE_UNSPECIFIED",
+        "INTERACTION_TYPE_CALL",
+        "INTERACTION_TYPE_CHAT",
+        "INTERACTION_TYPE_EMAIL"
+      ]
+    },
+    "webitel.audit.v1.Item": {
+      "type": "object",
+      "properties": {
+        "criterion": {
+          "$ref": "#/definitions/webitel.audit.v1.Criterion"
+        },
+        "group": {
+          "$ref": "#/definitions/webitel.audit.v1.Group"
+        }
+      }
+    },
+    "webitel.audit.v1.Option": {
+      "type": "object",
+      "properties": {
+        "comment_required": {
+          "description": "Comment is required when this option is picked.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Empty for a new option, the server issues the uuid; the uuid of an existing option otherwise.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "score": {
+          "description": "-15 to 15.",
+          "type": "number",
+          "format": "float"
+        }
+      }
+    },
+    "webitel.audit.v1.ReadScorecardResponse": {
+      "type": "object",
+      "properties": {
+        "scorecard": {
+          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+        }
+      }
+    },
+    "webitel.audit.v1.Score": {
+      "type": "object",
+      "properties": {
+        "comment_threshold": {
+          "description": "Comment is required when the score is at or below this value; unset = comment is optional.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "scale": {
+          "description": "Score scale, both ends inclusive.",
+          "$ref": "#/definitions/webitel.audit.v1.ScoreRange"
+        },
+        "weight": {
+          "description": "1.00 to 10.00, at most two decimals.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "webitel.audit.v1.ScoreRange": {
+      "type": "object",
+      "properties": {
+        "first": {
+          "description": "-15 to 15.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "last": {
+          "description": "0 to 15.",
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "webitel.audit.v1.Scorecard": {
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "description": "Output only. Unix ms.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "created_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        },
+        "description": {
+          "type": "string"
+        },
+        "editable": {
+          "description": "Output only. False once the scorecard has evaluations: types and items are frozen (only group names and\ncriterion descriptions can change) and the scorecard cannot be deleted.",
+          "type": "boolean",
+          "readOnly": true
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Output only.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "items": {
+          "description": "Display order; a group holds its criteria.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Item"
+          }
+        },
+        "name": {
+          "description": "3 to 256 characters.",
+          "type": "string"
+        },
+        "teams": {
+          "description": "On input only id is read.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/general.Lookup"
+          }
+        },
+        "types": {
+          "description": "At least one on write.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/webitel.audit.v1.InteractionType"
+          }
+        },
+        "updated_at": {
+          "description": "Output only. Unix ms.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "updated_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        }
+      }
+    },
+    "webitel.audit.v1.SearchScorecardsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+          }
+        },
+        "next": {
+          "type": "boolean"
+        }
+      }
+    },
+    "webitel.audit.v1.UpdateScorecardResponse": {
+      "type": "object",
+      "properties": {
+        "scorecard": {
+          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+        }
+      }
+    },
+    "webitel.audit.v1.Yes": {
+      "description": "A Yes criterion is never required and has no weight.",
+      "type": "object",
+      "properties": {
+        "comment_required": {
+          "description": "Required when critical is set.",
+          "type": "boolean"
+        },
+        "critical": {
+          "type": "boolean"
+        }
+      }
+    },
     "webitel.cases.Attachment": {
       "type": "object",
       "properties": {
@@ -74355,6 +74857,10 @@
           "description": "Indicates whether there is a next page available.",
           "type": "boolean"
         },
+        "next_cursor": {
+          "description": "Pass as cursor to get the next page. Unset when next is false.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadSearchCursorResponse"
+        },
         "updates_cursor": {
           "description": "The caller's GetUpdates cursor as of this read: every later change comes from GetUpdates(updates_cursor).",
           "type": "string"
@@ -75177,6 +75683,34 @@
         "ROLE_OWNER",
         "ROLE_SUPERVISOR"
       ]
+    },
+    "webitel.im.api.gateway.v1.ThreadSearchCursorRequest": {
+      "description": "ThreadSearchCursorRequest marks where the previous thread search page stopped.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Unique identifier of the last thread of the previous page.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Sort value of that thread as returned in next_cursor. Unset when the\nthread had no value for the sort field (e.g. no queue).",
+          "type": "string"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.ThreadSearchCursorResponse": {
+      "description": "ThreadSearchCursorResponse marks where a thread search page stopped: the last\nreturned thread and its sort value at the time the page was read.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Unique identifier of the last returned thread.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Sort value of the last returned thread as text. Unset when the thread has\nno value for the sort field (e.g. no queue).",
+          "type": "string"
+        }
+      }
     },
     "webitel.im.api.gateway.v1.ThreadSettings": {
       "description": "ThreadDirectSettings defines settings\nspecific to direct (one-to-one) threads.",
@@ -81338,26 +81872,44 @@
         }
       }
     },
+    "wfmExecuteForecastCalculationRequest": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "$ref": "#/definitions/wfmDateRange"
+        },
+        "item": {
+          "description": "The form as it is; only procedure and args are used.",
+          "$ref": "#/definitions/wfmForecastCalculation"
+        },
+        "size": {
+          "description": "How many hours to return; 20 when absent.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "team_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "time_zone": {
+          "description": "IANA name, such as \"Europe/Kyiv\".",
+          "type": "string"
+        }
+      }
+    },
     "wfmExecuteForecastCalculationResponse": {
       "type": "object",
       "properties": {
         "items": {
+          "description": "The first size hours, in time order; date is the day in time_zone.",
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/ExecuteForecastCalculationResponseForecast"
+            "$ref": "#/definitions/wfmForecastHour"
           }
-        }
-      }
-    },
-    "wfmFilterBetween": {
-      "type": "object",
-      "properties": {
-        "from": {
-          "type": "string",
-          "format": "int64"
         },
-        "to": {
+        "total": {
+          "description": "All the hours the procedure returned.",
           "type": "string",
           "format": "int64"
         }
@@ -82080,8 +82632,8 @@
           "format": "int32"
         },
         "workday_hours": {
-          "type": "integer",
-          "format": "int32"
+          "type": "number",
+          "format": "double"
         },
         "workdays_per_month": {
           "type": "integer",
@@ -82336,6 +82888,10 @@
     },
     {
       "name": "WebHookService"
+    },
+    {
+      "description": "ScorecardService manages audit scorecards (audit forms).",
+      "name": "ScorecardService"
     },
     {
       "description": "Priorities service definition with RPC methods for managing priorities",
@@ -82844,6 +83400,9 @@
       "name": "AgentWorkingScheduleService"
     },
     {
+      "name": "WorkingScheduleService"
+    },
+    {
       "name": "ForecastCalculationService"
     },
     {
@@ -82854,9 +83413,6 @@
     },
     {
       "name": "WorkingConditionService"
-    },
-    {
-      "name": "WorkingScheduleService"
     }
   ]
 }
