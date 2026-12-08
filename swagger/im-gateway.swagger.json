@@ -4145,8 +4145,15 @@
             "collectionFormat": "multi"
           },
           {
-            "name": "cursor",
-            "description": "Keyset pagination: pass next_cursor from the previous response to get the\nthreads that follow the last one returned. Empty starts from the first page.\nThreads that leave the result set do not shift the next page. A thread that\nmoves below the cursor (e.g. its last message was deleted) can be returned\nagain, so merge pages by id. The cursor is bound to sort: changing sort,\nfilters or q requires starting over without a cursor.",
+            "name": "cursor.id",
+            "description": "Unique identifier of the last thread of the previous page.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "cursor.value",
+            "description": "Sort value of that thread as returned in next_cursor. Unset when the\nthread had no value for the sort field (e.g. no queue).",
             "in": "query",
             "required": false,
             "type": "string"
@@ -7439,8 +7446,8 @@
           "description": "The caller's GetUpdates cursor as of this read: every later change comes from GetUpdates(updates_cursor)."
         },
         "next_cursor": {
-          "type": "string",
-          "description": "Pass as cursor to get the next page. Empty when next is false."
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadSearchCursorResponse",
+          "description": "Pass as cursor to get the next page. Unset when next is false."
         }
       },
       "description": "SearchThreadResponse contains the list of threads\nand pagination metadata."
@@ -8261,6 +8268,34 @@
         "ROLE_SUPERVISOR"
       ],
       "default": "ROLE_UNSPECIFIED"
+    },
+    "webitel.im.api.gateway.v1.ThreadSearchCursorRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the last thread of the previous page."
+        },
+        "value": {
+          "type": "string",
+          "description": "Sort value of that thread as returned in next_cursor. Unset when the\nthread had no value for the sort field (e.g. no queue)."
+        }
+      },
+      "description": "ThreadSearchCursorRequest marks where the previous thread search page stopped."
+    },
+    "webitel.im.api.gateway.v1.ThreadSearchCursorResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the last returned thread."
+        },
+        "value": {
+          "type": "string",
+          "description": "Sort value of the last returned thread as text. Unset when the thread has\nno value for the sort field (e.g. no queue)."
+        }
+      },
+      "description": "ThreadSearchCursorResponse marks where a thread search page stopped: the last\nreturned thread and its sort value at the time the page was read."
     },
     "webitel.im.api.gateway.v1.ThreadSettings": {
       "type": "object",
