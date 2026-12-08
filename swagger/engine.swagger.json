@@ -14598,6 +14598,76 @@
         ]
       }
     },
+    "/routing/schema/{schema_id}/modules": {
+      "get": {
+        "summary": "List RoutingSchemaModules",
+        "operationId": "SearchRoutingSchemaModules",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/engine.ListRoutingSchemaModules"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "schema_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "any",
+              "module",
+              "group"
+            ],
+            "default": "any"
+          }
+        ],
+        "tags": [
+          "RoutingSchemaService"
+        ]
+      }
+    },
     "/routing/variables": {
       "get": {
         "summary": "List of RoutingVariable",
@@ -19377,6 +19447,13 @@
             "type": "object",
             "$ref": "#/definitions/engine.SchemaTag"
           }
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.RoutingSchemaModuleItem"
+          }
         }
       }
     },
@@ -21362,6 +21439,21 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/engine.RoutingSchema"
+          }
+        }
+      }
+    },
+    "engine.ListRoutingSchemaModules": {
+      "type": "object",
+      "properties": {
+        "next": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.RoutingSchemaModuleListItem"
           }
         }
       }
@@ -24382,6 +24474,85 @@
             "type": "object",
             "$ref": "#/definitions/engine.SchemaTag"
           }
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.RoutingSchemaModuleItem"
+          }
+        }
+      }
+    },
+    "engine.RoutingSchemaModule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "engine.RoutingSchemaModuleGroup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "collapsed": {
+          "type": "boolean"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.RoutingSchemaModule"
+          }
+        }
+      }
+    },
+    "engine.RoutingSchemaModuleItem": {
+      "type": "object",
+      "properties": {
+        "module": {
+          "$ref": "#/definitions/engine.RoutingSchemaModule"
+        },
+        "group": {
+          "$ref": "#/definitions/engine.RoutingSchemaModuleGroup"
+        }
+      }
+    },
+    "engine.RoutingSchemaModuleKind": {
+      "type": "string",
+      "enum": [
+        "any",
+        "module",
+        "group"
+      ],
+      "default": "any"
+    },
+    "engine.RoutingSchemaModuleListItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/engine.RoutingSchemaModuleKind"
+        },
+        "group_id": {
+          "type": "string"
         }
       }
     },
@@ -24420,6 +24591,13 @@
         },
         "note": {
           "type": "string"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.RoutingSchemaModuleItem"
+          }
         }
       }
     },
@@ -24452,6 +24630,13 @@
         },
         "note": {
           "type": "string"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.RoutingSchemaModuleItem"
+          }
         }
       }
     },
