@@ -11,6 +11,7 @@ import "api/gateway/v1/thread_tag.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
 
 // ThreadManagement service provides access to group threads manipulating
 // and read-only access for direct threads.
@@ -18,6 +19,19 @@ service ThreadManagement {
   // Search threads with filters
   rpc Search(ThreadSearchRequest) returns (SearchThreadResponse) {
     option (google.api.http) = {get: "/im/v1/threads"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Thread.conversation_id is the thread's currently open conversation. Thread.variables are the thread's own variables merged with the variables of the current or last conversation; pass conversation_id together with a single id in ids to merge in the variables of another conversation.\n\nExample request:\n\n```\nGET /im/v1/threads?ids=0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01&fields=id,type,members,last_msg,variables,unread_count,channel,conversation_id\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Threads matching the filter."
+          examples: {
+            key: "application/json"
+            value: "{\"items\":[{\"id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"created_at\":\"1765016400000\",\"updated_at\":\"1765195512000\",\"type\":\"DIRECT\",\"members\":[{\"id\":\"0193a7c2-5b20-7a11-8c01-3d4e5f607182\",\"contact\":{\"id\":\"0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51\",\"name\":\"Olena Kovalenko\",\"type\":\"telegram\"},\"role\":\"ROLE_OWNER\"},{\"id\":\"0193a7c2-5b21-7b22-9d12-4e5f60718293\",\"contact\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"role\":\"ROLE_OWNER\"},{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"}],\"last_msg\":{\"id\":\"0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Your order 48213 has been shipped.\",\"created_at\":\"1765195512000\",\"seq\":\"412\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"},\"variables\":{\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\",\"variables\":{\"language\":{\"value\":\"uk\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765016450000\",\"scope\":\"VARIABLE_SCOPE_THREAD\"},\"order_id\":{\"value\":\"48213\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765195380000\",\"scope\":\"VARIABLE_SCOPE_CONVERSATION\"}}},\"unread_count\":1,\"channel\":{\"type\":\"THREAD_CHANNEL_TYPE_TELEGRAM_BOT\",\"name\":\"Telegram support\",\"id\":\"17\"},\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"}],\"next\":false,\"updates_cursor\":\"Ab3kZ2xvYmFsOjE3NjUxOTU1MTIwMDA\"}"
+          }
+        }
+      }
+    };
   }
 
   // Search threads that the caller has left from
@@ -47,6 +61,19 @@ service ThreadManagement {
   // Returns a single thread by its identifier.
   rpc Get(GetThreadRequest) returns (Thread) {
     option (google.api.http) = {get: "/im/v1/threads/{id}"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Example request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "The thread; conversation_id is its currently open conversation and is unset when none is open."
+          examples: {
+            key: "application/json"
+            value: "{\"id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"created_at\":\"1765016400000\",\"updated_at\":\"1765195512000\",\"type\":\"DIRECT\",\"members\":[{\"id\":\"0193a7c2-5b20-7a11-8c01-3d4e5f607182\",\"contact\":{\"id\":\"0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51\",\"name\":\"Olena Kovalenko\",\"type\":\"telegram\"},\"role\":\"ROLE_OWNER\"},{\"id\":\"0193a7c2-5b21-7b22-9d12-4e5f60718293\",\"contact\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"role\":\"ROLE_OWNER\"},{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"}],\"last_msg\":{\"id\":\"0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Your order 48213 has been shipped.\",\"created_at\":\"1765195512000\",\"seq\":\"412\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"},\"variables\":{\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\",\"variables\":{\"language\":{\"value\":\"uk\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765016450000\",\"scope\":\"VARIABLE_SCOPE_THREAD\"},\"order_id\":{\"value\":\"48213\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765195380000\",\"scope\":\"VARIABLE_SCOPE_CONVERSATION\"}}},\"unread_count\":1,\"channel\":{\"type\":\"THREAD_CHANNEL_TYPE_TELEGRAM_BOT\",\"name\":\"Telegram support\",\"id\":\"17\"},\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"}"
+          }
+        }
+      }
+    };
   }
   // Add member to the thread.
   rpc AddMember(AddMemberRequest) returns (AddMemberResponse) {
@@ -109,6 +136,19 @@ service ThreadManagement {
       post: "/im/v1/threads/{thread_id}/variables"
       body: "*"
     };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Without scope the variables go to the thread's open conversation, or to the thread when no conversation is open. VARIABLE_SCOPE_THREAD keeps them for every conversation of the thread. The conversation is never passed: it is always the open one.\n\nExample request:\n\n```\nPOST /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/variables\n\n{\"variables\":[{\"key\":\"language\",\"value\":\"uk\"}],\"scope\":\"VARIABLE_SCOPE_THREAD\"}\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "The thread's variables merged with those of the open conversation, after the change."
+          examples: {
+            key: "application/json"
+            value: "{\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\",\"variables\":{\"language\":{\"value\":\"uk\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765016450000\",\"scope\":\"VARIABLE_SCOPE_THREAD\"},\"order_id\":{\"value\":\"48213\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765195380000\",\"scope\":\"VARIABLE_SCOPE_CONVERSATION\"}}}"
+          }
+        }
+      }
+    };
   }
 
   // Searches thread variables across multiple threads.
@@ -120,6 +160,19 @@ service ThreadManagement {
   // Retrieves all variables for a specific thread.
   rpc LocateVariables(LocateVariablesRequest) returns (ThreadVariables) {
     option (google.api.http) = {get: "/im/v1/threads/{thread_id}/variables"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Returns the thread's own variables merged with the variables of the current or last conversation; pass conversation_id to merge in another conversation.\n\nExample request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/variables?conversation_id=0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Variables; scope tells the level of each one."
+          examples: {
+            key: "application/json"
+            value: "{\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"conversation_id\":\"0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\",\"variables\":{\"language\":{\"value\":\"uk\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765016450000\",\"scope\":\"VARIABLE_SCOPE_THREAD\"},\"order_id\":{\"value\":\"47950\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765102860000\",\"scope\":\"VARIABLE_SCOPE_CONVERSATION\"}}}"
+          }
+        }
+      }
+    };
   }
 
   // Removes specified variables from a thread with caller's permission.
@@ -129,6 +182,19 @@ service ThreadManagement {
     option (google.api.http) = {
       delete: "/im/v1/threads/{thread_id}/variables/flush"
       body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "scope works as in SetVariables.\n\nExample request:\n\n```\nDELETE /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/variables/flush\n\n{\"keys\":[\"order_id\"],\"scope\":\"VARIABLE_SCOPE_CONVERSATION\"}\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "The remaining variables."
+          examples: {
+            key: "application/json"
+            value: "{\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\",\"variables\":{\"language\":{\"value\":\"uk\",\"set_by\":{\"id\":\"0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62\",\"name\":\"Support bot\",\"type\":\"bot\",\"is_bot\":true},\"set_at\":\"1765016450000\",\"scope\":\"VARIABLE_SCOPE_THREAD\"}}}"
+          }
+        }
+      }
     };
   }
 }
@@ -242,6 +308,9 @@ message Thread {
   // Thread identifier. Set by SearchLeft only, where id is the caller's
   // membership-period id and thread_id is the thread itself. Empty elsewhere: use id.
   string thread_id = 22;
+
+  // The thread's currently open conversation. Empty when none is open.
+  string conversation_id = 23;
 }
 
 // ThreadChannel describes the channel a thread came in through.
@@ -344,6 +413,13 @@ message ThreadSearchRequest {
   // Exclude threads the caller has tagged with any of these tags.
   // Ignored when empty.
   repeated string exclude_tags = 13;
+
+  // Conversation whose variables are merged into Thread.variables instead of
+  // the current or last one. Valid with a single thread in ids.
+  string conversation_id = 14 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
 }
 
 // GetThreadRequest defines parameters for retrieving a single thread by ID.
@@ -604,6 +680,19 @@ message VariableEntry {
 
   // Timestamp when the variable was set (Unix time, milliseconds).
   int64 set_at = 3;
+
+  // Level the variable lives on.
+  VariableScope scope = 4;
+}
+
+// VariableScope is the level a variable lives on.
+enum VariableScope {
+  // Conversation when the thread has one open, otherwise thread.
+  VARIABLE_SCOPE_UNSPECIFIED = 0;
+  // Belongs to a single conversation; a new conversation starts without it.
+  VARIABLE_SCOPE_CONVERSATION = 1;
+  // Belongs to the thread and is visible in every conversation.
+  VARIABLE_SCOPE_THREAD = 2;
 }
 
 // VariableEntryRequest represents a variable update operation.
@@ -620,9 +709,13 @@ message ThreadVariables {
   // Unique identifier for the thread.
   string thread_id = 1;
 
-  // Key-value map of variables.
+  // Key-value map of variables: the thread's own merged with one conversation's.
+  // A conversation variable wins over a thread one with the same key.
   // Key is the variable name, value contains data and metadata.
   map<string, VariableEntry> variables = 2;
+
+  // Conversation whose variables are merged in. Empty when there is none.
+  string conversation_id = 3;
 }
 
 // SetVariablesRequest defines parameters
@@ -634,6 +727,10 @@ message SetVariablesRequest {
   // List of variables to set or update.
   // Existing variables with the same keys will be overwritten.
   repeated VariableEntryRequest variables = 2;
+
+  // Where the variables are written. The conversation is always the thread's
+  // current open one; it is never passed by the caller.
+  VariableScope scope = 3 [(buf.validate.field).enum.defined_only = true];
 }
 
 // SearchVariablesResponse contains search results
@@ -667,6 +764,12 @@ message SearchVariablesRequest {
 message LocateVariablesRequest {
   // Unique identifier for the thread.
   string thread_id = 1 [(buf.validate.field).string.uuid = true];
+
+  // Conversation whose variables are merged in instead of the current or last one.
+  string conversation_id = 2 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
 }
 
 // FlushVariablesRequest defines parameters
@@ -677,6 +780,9 @@ message FlushVariablesRequest {
 
   // List of variable keys to flush.
   repeated string keys = 2;
+
+  // Level to remove the keys from; the conversation is the current open one.
+  VariableScope scope = 3 [(buf.validate.field).enum.defined_only = true];
 }
 
 // #endregion

@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package webitel.im.api.gateway.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
+
+option go_package = "github.com/webitel/im-gateway-service/gen/api/gateway/v1;gateway";
+
+// Conversations gives read access to the conversations of a thread: client
+// service sessions, each from the client's first message until neither the bot
+// nor an operator is working with the client any more.
+service Conversations {
+  // Lists the conversations of a thread, newest first. Available to whoever may
+  // read the thread's message history.
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse) {
+    option (google.api.http) = {get: "/im/v1/threads/{thread_id}/conversations"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Example request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/conversations?page=1&size=20\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Conversations, newest first. The first one is still open: it has no closed_at and no close_reason."
+          examples: {
+            key: "application/json"
+            value: "{\"items\":[{\"id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"created_at\":\"1765195320000\"},{\"id\":\"0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"created_at\":\"1765102800000\",\"closed_at\":\"1765104420000\",\"close_reason\":\"CONVERSATION_CLOSE_REASON_AGENT_LEAVE\"},{\"id\":\"0193a291-1f07-7e63-a0c8-9b4d1e2f3a33\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"created_at\":\"1765016400000\",\"closed_at\":\"1765016700000\",\"close_reason\":\"CONVERSATION_CLOSE_REASON_FLOW_END\"}],\"next\":false}"
+          }
+        }
+      }
+    };
+  }
+}
+
+// ConversationCloseReason is why a conversation was closed.
+enum ConversationCloseReason {
+  // The conversation is still open.
+  CONVERSATION_CLOSE_REASON_UNSPECIFIED = 0;
+  // The bot's flow finished and no operators were left.
+  CONVERSATION_CLOSE_REASON_FLOW_END = 1;
+  // The bot's flow finished with an error and no operators were left.
+  CONVERSATION_CLOSE_REASON_FLOW_ERR = 2;
+  // The client left with /close, even while an operator was still in the thread.
+  CONVERSATION_CLOSE_REASON_CLIENT_LEAVE = 3;
+  // The last operator left after the bot's flow had ended.
+  CONVERSATION_CLOSE_REASON_AGENT_LEAVE = 4;
+  // The bot's flow was lost (e.g. flow service restart) and no operators were left.
+  CONVERSATION_CLOSE_REASON_FLOW_LOST = 5;
+}
+
+// Conversation is one client service session inside a thread.
+// Every message of the session carries its id in conversation_id.
+message Conversation {
+  // Unique conversation identifier.
+  string id = 1;
+
+  // Thread the conversation belongs to.
+  string thread_id = 2;
+
+  // Opening timestamp (Unix time, milliseconds): the client's first message.
+  int64 created_at = 3;
+
+  // Closing timestamp (Unix time, milliseconds). Unset while the conversation is open.
+  int64 closed_at = 4;
+
+  // Unset while the conversation is open.
+  ConversationCloseReason close_reason = 5;
+}
+
+message ListConversationsRequest {
+  // Thread to list the conversations of.
+  string thread_id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Page number (1-based).
+  int32 page = 2 [
+    (buf.validate.field).int32.gte = 1,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  // Number of conversations per page, at most 100.
+  int32 size = 3 [
+    (buf.validate.field).int32 = {
+      gte: 1
+      lte: 100
+    },
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+}
+
+message ListConversationsResponse {
+  // Conversations, newest first.
+  repeated Conversation items = 1;
+
+  // True when there are more pages.
+  bool next = 2;
+}

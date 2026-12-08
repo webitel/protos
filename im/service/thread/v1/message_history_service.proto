@@ -82,6 +82,12 @@ message SearchMessageHistoryRequest {
   // Set by im-gateway-service for callers granted the Webitel "im_read_all"
   // permission: the thread membership check is skipped, domain_id is required.
   optional bool system_call = 11;
+
+  // Only messages of this conversation. Requires thread_id.
+  string conversation_id = 12 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
 }
 
 // Looks for messages whose body contains the given text. Results are ordered
@@ -285,6 +291,11 @@ message HistoryMessage {
   // Members the message could not be delivered to, with the provider's reason.
   // Empty when it reached everyone; an entry is dropped once a later delivery succeeds.
   repeated DeliveryFailure failures = 29;
+
+  // Conversation the message belongs to. Empty for messages outside any
+  // conversation: internal threads, a welcome before the client's first
+  // message, messages sent before conversations were introduced.
+  string conversation_id = 30;
 }
 
 // DeliveryFailure is one member a message could not be delivered to.

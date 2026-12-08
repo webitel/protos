@@ -1,0 +1,183 @@
+syntax = "proto3";
+
+package webitel.im.service.thread.v1;
+
+import "buf/validate/validate.proto";
+
+option go_package = "github.com/webitel/im-thread-service/gen/go/api/v1;impb";
+
+// ConversationManagement serves conversations: client service sessions inside
+// a thread. A conversation opens on the client's first message and closes when
+// neither the thread's owner bot nor an operator who joined during it is still
+// working with the client. Internal threads have no conversations.
+service ConversationManagement {
+  // Called by flow_manager on every schema start. Returns the conversation the
+  // started schema belongs to, opening one when the owner bot starts with none
+  // open. Idempotent for the same start_message_id.
+  rpc BeginConversation(BeginConversationRequest) returns (BeginConversationResponse);
+
+  // Called by flow_manager when it lost a running schema (node restart, eviction).
+  // Closes the lost run's conversation with FLOW_LOST when the bot is the owner
+  // and no operators are left; otherwise only marks that the flow has ended.
+  rpc ReportFlowLost(ReportFlowLostRequest) returns (ReportFlowLostResponse);
+
+  // Lists the conversations of a thread, newest first.
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+
+  // Returns a single conversation by its identifier.
+  rpc LocateConversation(LocateConversationRequest) returns (Conversation);
+}
+
+// ConversationCloseReason is why a conversation was closed.
+enum ConversationCloseReason {
+  // The conversation is still open.
+  CONVERSATION_CLOSE_REASON_UNSPECIFIED = 0;
+  // The owner bot's schema finished and no operators were left.
+  CONVERSATION_CLOSE_REASON_FLOW_END = 1;
+  // The owner bot's schema finished with an error and no operators were left.
+  CONVERSATION_CLOSE_REASON_FLOW_ERR = 2;
+  // The client left with /close, even while an operator was still in the thread.
+  CONVERSATION_CLOSE_REASON_CLIENT_LEAVE = 3;
+  // The last operator of the conversation left after the owner bot's schema had ended.
+  CONVERSATION_CLOSE_REASON_AGENT_LEAVE = 4;
+  // The owner bot's schema was lost by flow_manager and no operators were left.
+  CONVERSATION_CLOSE_REASON_FLOW_LOST = 5;
+}
+
+// Conversation is one client service session inside a thread.
+message Conversation {
+  // Unique conversation identifier.
+  string id = 1;
+
+  // Thread the conversation belongs to.
+  string thread_id = 2;
+
+  int32 domain_id = 3;
+
+  // Opening timestamp (Unix time, milliseconds): the client's first message.
+  int64 created_at = 4;
+
+  // Closing timestamp (Unix time, milliseconds). Zero while the conversation is open.
+  int64 closed_at = 5;
+
+  // Unspecified while the conversation is open.
+  ConversationCloseReason close_reason = 6;
+}
+
+message BeginConversationRequest {
+  string thread_id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // The thread_dialog.id of the bot member starting its schema.
+  string member_id = 2 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  int32 domain_id = 3 [(buf.validate.field).int32.gt = 0];
+
+  // The message that started the schema. Empty when the schema was started
+  // by a control grant; a bot's message when started by a button press.
+  string start_message_id = 4 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+}
+
+message BeginConversationResponse {
+  // Empty when the thread has no conversations (e.g. an internal thread).
+  string conversation_id = 1;
+}
+
+message ReportFlowLostRequest {
+  option (buf.validate.message).cel = {
+    id: "report_flow_lost.run"
+    message: "conversation_id or started_at is required"
+    expression: "size(this.conversation_id) > 0 || this.started_at > 0"
+  };
+
+  string thread_id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // The thread_dialog.id of the bot member whose schema was lost.
+  string member_id = 2 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  int32 domain_id = 3 [(buf.validate.field).int32.gt = 0];
+
+  // Conversation of the lost run, as returned by BeginConversation.
+  // Only this conversation is closed; a later one is left untouched.
+  string conversation_id = 4 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  // Start of the lost run (Unix time, milliseconds), used when conversation_id
+  // is unknown: a conversation opened after it is left untouched.
+  int64 started_at = 5 [(buf.validate.field).int64.gte = 0];
+}
+
+message ReportFlowLostResponse {}
+
+message ListConversationsRequest {
+  string thread_id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  int32 domain_id = 2;
+
+  // Contact running the request; must be able to read the thread history.
+  string caller_id = 3 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  // Set by im-gateway-service for callers granted the Webitel "im_read_all"
+  // permission: the thread membership check is skipped, domain_id is required.
+  optional bool system_call = 4;
+
+  // Page number (1-based).
+  int32 page = 5 [
+    (buf.validate.field).int32.gte = 1,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  int32 size = 6 [
+    (buf.validate.field).int32 = {
+      gte: 1
+      lte: 100
+    },
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+}
+
+message ListConversationsResponse {
+  repeated Conversation items = 1;
+
+  bool next = 2;
+}
+
+message LocateConversationRequest {
+  string id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  int32 domain_id = 2;
+
+  // Contact running the request; must be able to read the conversation's thread history.
+  string caller_id = 3 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  // Same as ListConversationsRequest.system_call.
+  optional bool system_call = 4;
+}
