@@ -4098,7 +4098,7 @@
           },
           {
             "name": "page",
-            "description": "Page number (1-based).",
+            "description": "Page number (1-based). Ignored when cursor is set.\nDeprecated: offset pages skip a thread whenever an already returned one\nleaves the result set (closed, transferred, read, snoozed); use cursor.",
             "in": "query",
             "required": false,
             "type": "integer",
@@ -4143,6 +4143,13 @@
               "type": "string"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "cursor",
+            "description": "Keyset pagination: pass next_cursor from the previous response to get the\nthreads that follow the last one returned. Empty starts from the first page.\nThreads that leave the result set do not shift the next page. A thread that\nmoves below the cursor (e.g. its last message was deleted) can be returned\nagain, so merge pages by id. The cursor is bound to sort: changing sort,\nfilters or q requires starting over without a cursor.",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -7430,6 +7437,10 @@
         "updates_cursor": {
           "type": "string",
           "description": "The caller's GetUpdates cursor as of this read: every later change comes from GetUpdates(updates_cursor)."
+        },
+        "next_cursor": {
+          "type": "string",
+          "description": "Pass as cursor to get the next page. Empty when next is false."
         }
       },
       "description": "SearchThreadResponse contains the list of threads\nand pagination metadata."
