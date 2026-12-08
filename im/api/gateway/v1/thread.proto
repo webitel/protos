@@ -348,12 +348,36 @@ message ThreadSearchRequest {
   repeated string exclude_tags = 13;
 
   // Keyset pagination: pass next_cursor from the previous response to get the
-  // threads that follow the last one returned. Empty starts from the first page.
+  // threads that follow the last one returned. Unset starts from the first page.
   // Threads that leave the result set do not shift the next page. A thread that
   // moves below the cursor (e.g. its last message was deleted) can be returned
   // again, so merge pages by id. The cursor is bound to sort: changing sort,
   // filters or q requires starting over without a cursor.
-  string cursor = 14 [(buf.validate.field).string.max_len = 1024];
+  ThreadSearchCursorRequest cursor = 14;
+}
+
+// ThreadSearchCursorRequest marks where the previous thread search page stopped.
+message ThreadSearchCursorRequest {
+  // Unique identifier of the last thread of the previous page.
+  string id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Sort value of that thread as returned in next_cursor. Unset when the
+  // thread had no value for the sort field (e.g. no queue).
+  optional string value = 2 [(buf.validate.field).string.max_len = 1024];
+}
+
+// ThreadSearchCursorResponse marks where a thread search page stopped: the last
+// returned thread and its sort value at the time the page was read.
+message ThreadSearchCursorResponse {
+  // Unique identifier of the last returned thread.
+  string id = 1;
+
+  // Sort value of the last returned thread as text. Unset when the thread has
+  // no value for the sort field (e.g. no queue).
+  optional string value = 2;
 }
 
 // GetThreadRequest defines parameters for retrieving a single thread by ID.
@@ -380,8 +404,8 @@ message SearchThreadResponse {
   // The caller's GetUpdates cursor as of this read: every later change comes from GetUpdates(updates_cursor).
   string updates_cursor = 3;
 
-  // Pass as cursor to get the next page. Empty when next is false.
-  string next_cursor = 4;
+  // Pass as cursor to get the next page. Unset when next is false.
+  ThreadSearchCursorResponse next_cursor = 4;
 }
 
 // GetUnreadSummaryRequest is empty: the participant is taken from the
