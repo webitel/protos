@@ -31008,7 +31008,7 @@
           {
             "type": "integer",
             "format": "int32",
-            "description": "Page number (1-based).",
+            "description": "Page number (1-based). Ignored when cursor is set.\nDeprecated: offset pages skip a thread whenever an already returned one\nleaves the result set (closed, transferred, read, snoozed); use cursor.",
             "name": "page",
             "in": "query"
           },
@@ -31046,6 +31046,12 @@
             "collectionFormat": "multi",
             "description": "Exclude threads the caller has tagged with any of these tags.\nIgnored when empty.",
             "name": "exclude_tags",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Keyset pagination: pass next_cursor from the previous response to get the\nthreads that follow the last one returned. Empty starts from the first page.\nThreads that leave the result set do not shift the next page. A thread that\nmoves below the cursor (e.g. its last message was deleted) can be returned\nagain, so merge pages by id. The cursor is bound to sort: changing sort,\nfilters or q requires starting over without a cursor.",
+            "name": "cursor",
             "in": "query"
           }
         ],
@@ -74844,6 +74850,10 @@
         "next": {
           "description": "Indicates whether there is a next page available.",
           "type": "boolean"
+        },
+        "next_cursor": {
+          "description": "Pass as cursor to get the next page. Empty when next is false.",
+          "type": "string"
         },
         "updates_cursor": {
           "description": "The caller's GetUpdates cursor as of this read: every later change comes from GetUpdates(updates_cursor).",
