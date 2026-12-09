@@ -2767,6 +2767,41 @@
         ]
       }
     },
+    "/im/v1/account/link": {
+      "post": {
+        "summary": "Link anonymous (guest) identity to the authenticated (JWT) Contact.",
+        "description": "Called once the guest of the widget logs in on the customer site.\n[X-Webitel-Access] ; REQUIRED. Customer JWT (target Contact).\n[X-Webitel-Client] ; REQUIRED. Application (Client) ID.\n[X-Webitel-Device] ; REQUIRED. Device ID.",
+        "operationId": "Account_LinkIdentity",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.LinkIdentityResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Link anonymous (guest) identity request.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.LinkIdentityRequest"
+            }
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.Account"
+        ]
+      }
+    },
     "/im/v1/auth/device": {
       "delete": {
         "summary": "Deletes a device by its token, stops sending PUSH-notifications to it.",
@@ -6548,6 +6583,10 @@
             "$ref": "#/definitions/webitel.im.api.gateway.v1.DeliveryFailure"
           },
           "description": "Members the message could not be delivered to, with the provider's reason.\nEmpty when it reached everyone; an entry is dropped once a later delivery succeeds."
+        },
+        "origin_thread_id": {
+          "type": "string",
+          "description": "Thread the message was originally posted in, when it differs from\nthread_id: the message comes from an earlier conversation merged into\nthis thread after the guest logged in. Empty otherwise."
         }
       },
       "description": "HistoryMessage represents a single message\nin thread history."
@@ -7007,6 +7046,46 @@
         }
       },
       "description": "Represents a row of buttons grouped under a specific logical section header.\nUseful for creating categorized menus or structured interactive interfaces."
+    },
+    "webitel.im.api.gateway.v1.LinkIdentityRequest": {
+      "type": "object",
+      "properties": {
+        "guest_access_token": {
+          "type": "string",
+          "description": "REQUIRED. Access token of the anonymous (guest) Authorization (source).\nOPTIONAL on retry of a pending link ( state )."
+        },
+        "state": {
+          "type": "string",
+          "description": "OPTIONAL. Opaque state of a pending link to retry (complete)."
+        }
+      },
+      "description": "Link anonymous (guest) identity request."
+    },
+    "webitel.im.api.gateway.v1.LinkIdentityResponse": {
+      "type": "object",
+      "properties": {
+        "authorization": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.Authorization",
+          "description": "Authorization (Session) of the target (JWT) Contact."
+        },
+        "source": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.AuthContact",
+          "description": "Guest (source) Contact that was linked."
+        },
+        "target": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.AuthContact",
+          "description": "Authenticated (target) Contact linked to."
+        },
+        "already_linked": {
+          "type": "boolean",
+          "description": "The source was already linked to the target before this request."
+        },
+        "pending": {
+          "type": "boolean",
+          "description": "The link is recorded but the hand-over is not completed yet.\nRetry the request later to complete."
+        }
+      },
+      "description": "Link anonymous (guest) identity result."
     },
     "webitel.im.api.gateway.v1.ListContactCandidatesResponse": {
       "type": "object",

@@ -71,6 +71,13 @@ service ThreadManagement {
   rpc LocateVariables(LocateVariablesRequest) returns (ThreadVariables);
 
   rpc FlushVariables(FlushVariablesRequest) returns (ThreadVariables);
+
+  // Hands over thread membership of an anonymous (guest) contact (source)
+  // to the authenticated contact (target) it was linked to. A target's older
+  // DIRECT thread with the same bot is absorbed into the survivor thread;
+  // history of absorbed threads stays readable via HistoryMessage.origin_thread_id.
+  // Idempotent: a repeated call reports already merged threads as already_done.
+  rpc MergeContactThreads(MergeContactThreadsRequest) returns (MergeContactThreadsResponse);
 }
 
 // ThreadManagementCreateRequest defines parameters for creating a specific thread type.
@@ -781,6 +788,56 @@ message FlushVariablesRequest {
   string member_id = 2 [(buf.validate.field).string.uuid = true];
 
   repeated string keys = 3;
+}
+
+// #endregion
+
+// #region Contact Merge
+
+message MergeContactThreadsRequest {
+  int32 domain_id = 1 [(buf.validate.field).int32.gt = 0];
+
+  // Guest (source) contact; its thread membership is handed over.
+  string source_contact_id = 2 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Authenticated (target) contact receiving the membership.
+  string target_contact_id = 3 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Source contact identity ( sub @ iss ).
+  string source_sub = 4;
+  string source_iss = 5;
+
+  // Target contact identity ( sub @ iss ).
+  string target_sub = 6;
+  string target_iss = 7;
+
+  // Target contact display name, applied to handed-over memberships.
+  string target_name = 8;
+
+  // Application (Client) ID the link was requested from.
+  string app_id = 9;
+}
+
+message MergeContactThreadsResponse {
+  // One entry per source thread handed over to the target.
+  repeated ThreadMergeResult results = 1;
+}
+
+// ThreadMergeResult describes one hand-over of a source thread.
+message ThreadMergeResult {
+  // Thread that holds the target membership after the merge.
+  string survivor_thread_id = 1;
+  // Target threads absorbed into the survivor; their history is shown
+  // in the survivor with HistoryMessage.origin_thread_id set.
+  repeated string absorbed_thread_ids = 2;
+  // True when this thread was already merged by a previous call.
+  bool already_done = 3;
 }
 
 // #endregion

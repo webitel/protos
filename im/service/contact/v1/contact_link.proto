@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package webitel.im.service.contact.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/webitel/im-contact-service/gen/go/api/v1;impb";
+
+// ContactLinkState is the lifecycle state of a ContactLink.
+enum ContactLinkState {
+  // Unknown or unspecified state.
+  CONTACT_LINK_STATE_UNSPECIFIED = 0;
+  // Link is recorded; the hand-over (threads, profile) is not completed yet.
+  CONTACT_LINK_STATE_PENDING = 1;
+  // Link is completed; the source Contact is merged into the target.
+  CONTACT_LINK_STATE_COMPLETED = 2;
+}
+
+// ContactLink links an anonymous (guest) Contact (source)
+// to an authenticated Contact (target). A source is linked at most once.
+message ContactLink {
+  // Guest (source) Contact ID.
+  string source_id = 1;
+  // Authenticated (target) Contact ID.
+  string target_id = 2;
+  // Link state.
+  ContactLinkState state = 3;
+  // Source profile attributes copied to the target on link.
+  google.protobuf.Struct copied = 4;
+  // Link creation timestamp (Unix time, milliseconds).
+  int64 created_at = 5;
+  // Link completion timestamp (Unix time, milliseconds); 0 while pending.
+  int64 completed_at = 6;
+  // True when the source was already linked to the target before the request.
+  bool already_linked = 7;
+}
+
+// LinkContactsRequest records a link of the source Contact to the target Contact.
+// Idempotent: re-linking the same pair returns the existing link (already_linked).
+// Linking a source already linked to another target fails.
+message LinkContactsRequest {
+  int32 domain_id = 1 [(buf.validate.field).int32.gt = 0];
+
+  // Guest (source) Contact ID.
+  string source_id = 2 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Authenticated (target) Contact ID.
+  string target_id = 3 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Application (Client) ID the link was requested from.
+  string app_id = 4;
+  // Authorization (Session) ID the link was requested from.
+  string session_id = 5;
+  // Device ID the link was requested from.
+  string device_id = 6;
+}
+
+// CompleteContactLinkRequest marks a pending link of the source Contact as completed.
+message CompleteContactLinkRequest {
+  int32 domain_id = 1 [(buf.validate.field).int32.gt = 0];
+
+  // Guest (source) Contact ID.
+  string source_id = 2 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+}
+
+// GetContactLinkRequest locates a link by its source or target Contact.
+message GetContactLinkRequest {
+  int32 domain_id = 1 [(buf.validate.field).int32.gt = 0];
+
+  oneof key {
+    option (buf.validate.oneof).required = true;
+
+    // Guest (source) Contact ID.
+    string source_id = 2 [(buf.validate.field).string.uuid = true];
+    // Authenticated (target) Contact ID.
+    // A target may have several sources; the most recent link is returned.
+    string target_id = 3 [(buf.validate.field).string.uuid = true];
+  }
+}
