@@ -7,11 +7,11 @@ import "google/rpc/status.proto";
 
 option go_package = "github.com/webitel/im-thread-service/gen/go/api/v1;impb";
 
-// ConversationManagement serves conversations: client service sessions inside
+// ConversationService serves conversations: client service sessions inside
 // a thread. A conversation opens on the client's first message and closes when
 // neither the thread's owner bot nor an operator who joined during it is still
 // working with the client. Internal threads have no conversations.
-service ConversationManagement {
+service ConversationService {
   // Called by flow_manager on every schema start. Returns the conversation the
   // started schema belongs to, opening one when the owner bot starts with none
   // open. Idempotent for the same start_message_id.
@@ -31,9 +31,6 @@ service ConversationManagement {
 
   // Lists the conversations of a thread, newest first.
   rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
-
-  // Returns a single conversation by its identifier.
-  rpc LocateConversation(LocateConversationRequest) returns (Conversation);
 }
 
 // ConversationCloseReason is why a conversation was closed.
@@ -101,12 +98,6 @@ message BeginConversationResponse {
 
 // ReportFlowLostRequest is one schema run flow_manager lost. The domain is taken from the thread.
 message ReportFlowLostRequest {
-  option (buf.validate.message).cel = {
-    id: "im.flow_lost.run_required"
-    message: "conversation_id or started_at is required"
-    expression: "size(this.conversation_id) > 0 || this.started_at > 0"
-  };
-
   string thread_id = 1 [
     (buf.validate.field).string.uuid = true,
     (buf.validate.field).required = true
@@ -118,22 +109,20 @@ message ReportFlowLostRequest {
     (buf.validate.field).required = true
   ];
 
-  // Conversation of the lost run, as returned by BeginConversation.
-  // Only this conversation is closed; a later one is left untouched.
+  // Conversation of the lost run, as returned by BeginConversation and kept
+  // in flow.session with member_id. Only this conversation is closed; a later
+  // one is left untouched. A run without one is not reported.
   string conversation_id = 3 [
     (buf.validate.field).string.uuid = true,
-    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+    (buf.validate.field).required = true
   ];
-
-  // Start of the lost run (Unix time, milliseconds), used when conversation_id
-  // is unknown (BeginConversation failed): a conversation opened after it is left untouched.
-  int64 started_at = 4 [(buf.validate.field).int64.gte = 0];
 }
 
 message ReportFlowLostResponse {}
 
 message BatchReportFlowLostRequest {
   // Up to 10000 requests, matching flow_manager's per-node run cache.
+  // One invalid request fails validation of the whole batch.
   repeated ReportFlowLostRequest requests = 1 [(buf.validate.field).repeated = {
     min_items: 1
     max_items: 10000
@@ -165,12 +154,13 @@ message ListConversationsRequest {
   // permission: the thread membership check is skipped, domain_id is required.
   bool system_call = 4;
 
-  // Page number (1-based).
+  // Page number (1-based). Unset returns the first page.
   int32 page = 5 [
     (buf.validate.field).int32.gte = 1,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
 
+  // Number of conversations per page, at most 100. Unset returns 20.
   int32 size = 6 [
     (buf.validate.field).int32 = {
       gte: 1
@@ -184,22 +174,4 @@ message ListConversationsResponse {
   repeated Conversation items = 1;
 
   bool next = 2;
-}
-
-message LocateConversationRequest {
-  string id = 1 [
-    (buf.validate.field).string.uuid = true,
-    (buf.validate.field).required = true
-  ];
-
-  int32 domain_id = 2;
-
-  // Contact running the request; must be able to read the conversation's thread history.
-  string caller_id = 3 [
-    (buf.validate.field).string.uuid = true,
-    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
-  ];
-
-  // Same as ListConversationsRequest.system_call.
-  bool system_call = 4;
 }

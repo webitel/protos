@@ -8,10 +8,10 @@ import "protoc-gen-openapiv2/options/annotations.proto";
 
 option go_package = "github.com/webitel/im-gateway-service/gen/api/gateway/v1;gateway";
 
-// Conversations gives read access to the conversations of a thread: client
+// ConversationService gives read access to the conversations of a thread: client
 // service sessions, each from the client's first message until neither the bot
 // nor an operator is working with the client any more.
-service Conversations {
+service ConversationService {
   // Lists the conversations of a thread, newest first. Available to whoever may
   // read the thread's message history.
   rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse) {
@@ -74,13 +74,13 @@ message ListConversationsRequest {
     (buf.validate.field).required = true
   ];
 
-  // Page number (1-based).
+  // Page number (1-based). Unset returns the first page.
   int32 page = 2 [
     (buf.validate.field).int32.gte = 1,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
 
-  // Number of conversations per page, at most 100.
+  // Number of conversations per page, at most 100. Unset returns 20.
   int32 size = 3 [
     (buf.validate.field).int32 = {
       gte: 1

@@ -201,9 +201,6 @@ message Thread {
   // Thread identifier. Set by SearchLeft only, where id is the member's
   // membership-period (thread_dialog) id and thread_id is the thread itself. Empty elsewhere: use id.
   string thread_id = 24;
-
-  // The thread's currently open conversation. Empty when none is open.
-  string conversation_id = 25;
 }
 
 //#endregion
@@ -302,13 +299,6 @@ message ThreadSearchRequest {
   // Keyset pagination: next_cursor of the previous response. Unset starts from
   // the first page. Must come from a search with the same sort.
   ThreadSearchCursorRequest cursor = 17;
-
-  // Conversation whose variables are merged into Thread.variables instead of
-  // the current or last one. Valid with a single thread in ids.
-  string conversation_id = 18 [
-    (buf.validate.field).string.uuid = true,
-    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
-  ];
 }
 
 // ThreadSearchCursorRequest marks where the previous thread search page stopped.
@@ -761,7 +751,8 @@ message VariableEntryRequest {
 message ThreadVariables {
   string thread_id = 1;
   map<string, VariableEntry> variables = 2;
-  // Conversation whose variables are merged in. Empty when there is none.
+  // Conversation whose variables are merged in: the requested one, otherwise
+  // the open one. Empty when none is open and none was requested.
   string conversation_id = 3;
 }
 
@@ -812,7 +803,7 @@ message LocateVariablesRequest {
     (buf.validate.field).int32.gt = 0,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
-  // Conversation whose variables are merged in instead of the current or last one.
+  // Conversation whose variables are merged in instead of the open one.
   string conversation_id = 4 [
     (buf.validate.field).string.uuid = true,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE

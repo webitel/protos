@@ -24,8 +24,8 @@
       "description": "ContactSettingsManagement service provides access to contact settings."
     },
     {
-      "name": "webitel.im.api.gateway.v1.Conversations",
-      "description": "Conversations gives read access to the conversations of a thread: client\nservice sessions, each from the client's first message until neither the bot\nnor an operator is working with the client any more."
+      "name": "webitel.im.api.gateway.v1.ConversationService",
+      "description": "ConversationService gives read access to the conversations of a thread: client\nservice sessions, each from the client's first message until neither the bot\nnor an operator is working with the client any more."
     },
     {
       "name": "webitel.im.api.gateway.v1.Message",
@@ -162,8 +162,8 @@
       "description": "ContactIdentification matches a thread to Webitel CRM contacts.\n\nEvery run searches by the channel identifiers of the thread's external\nmember (IM contact link, WhatsApp number) and by the given criteria (OR),\nappends the result to the thread's candidate list and applies the binding\nrules: a single verified candidate is bound automatically unless an operator\nhas already chosen a contact."
     },
     {
-      "name": "webitel.im.service.thread.v1.ConversationManagement",
-      "description": "ConversationManagement serves conversations: client service sessions inside\na thread. A conversation opens on the client's first message and closes when\nneither the thread's owner bot nor an operator who joined during it is still\nworking with the client. Internal threads have no conversations."
+      "name": "webitel.im.service.thread.v1.ConversationService",
+      "description": "ConversationService serves conversations: client service sessions inside\na thread. A conversation opens on the client's first message and closes when\nneither the thread's owner bot nor an operator who joined during it is still\nworking with the client. Internal threads have no conversations."
     },
     {
       "name": "webitel.im.service.thread.v1.ThreadPermissionManagement",
@@ -3664,12 +3664,57 @@
     "/im/v1/messages/search": {
       "get": {
         "summary": "Full-text search over message bodies. Scoped to a single thread when\nthread_id is set, otherwise it spans every thread the caller belongs to.\nEach hit carries its thread_id, so a client can open that dialog and jump\nto the message by passing its id as the history cursor.",
+        "description": "Matches across every thread the caller is a member of unless thread_id is set.\n\nExample request:\n\n```\nGET /im/v1/messages/search?q=order%2048213\u0026size=2\n```",
         "operationId": "MessageHistory_SearchMessages",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "Matches, newest first. A match in a client thread carries its conversation_id; a match outside any conversation (e.g. an internal thread) has none.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.SearchMessageHistoryResponse"
+            },
+            "examples": {
+              "application/json": {
+                "items": [
+                  {
+                    "id": "0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "sender": {
+                      "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                      "contact": {
+                        "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                        "name": "Andrii Melnyk",
+                        "type": "webitel"
+                      },
+                      "role": "ROLE_MEMBER"
+                    },
+                    "type": 1,
+                    "body": "Your order 48213 has been shipped.",
+                    "created_at": "1765195512000",
+                    "seq": "412",
+                    "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                  },
+                  {
+                    "id": "0193a7d0-3a21-7d62-9c4e-7f8a9b0c1d26",
+                    "thread_id": "0193a6e1-4d2c-7b3a-9e18-5f6a7b8c9d02",
+                    "sender": {
+                      "id": "0193a6e1-4d40-7c5b-8a29-6b7c8d9e0f13",
+                      "contact": {
+                        "id": "0193a0f6-4c5d-7e6f-8a71-3c4d5e6f7084",
+                        "name": "Iryna Bondar",
+                        "type": "webitel"
+                      },
+                      "role": "ROLE_OWNER"
+                    },
+                    "type": 1,
+                    "body": "Can you check order 48213 before it ships?",
+                    "created_at": "1765194900000",
+                    "seq": "57"
+                  }
+                ],
+                "next_cursor": {
+                  "id": "0193a7d0-3a21-7d62-9c4e-7f8a9b0c1d26"
+                }
+              }
             }
           },
           "default": {
@@ -4027,7 +4072,7 @@
     "/im/v1/threads": {
       "get": {
         "summary": "Search threads with filters",
-        "description": "Thread.conversation_id is the thread's currently open conversation. Thread.variables are the thread's own variables merged with the variables of the current or last conversation; pass conversation_id together with a single id in ids to merge in the variables of another conversation.\n\nExample request:\n\n```\nGET /im/v1/threads?ids=0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\u0026fields=id,type,members,last_msg,variables,unread_count,channel,conversation_id\n```",
+        "description": "Thread.variables are the thread's own variables merged with the variables of the open conversation; with none open, only the thread's own. LocateVariables returns the variables of a given conversation.\n\nExample request:\n\n```\nGET /im/v1/threads?ids=0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\u0026fields=id,type,members,last_msg,variables,unread_count,channel\n```",
         "operationId": "ThreadManagement_Search",
         "responses": {
           "200": {
@@ -4124,8 +4169,7 @@
                       "type": "THREAD_CHANNEL_TYPE_TELEGRAM_BOT",
                       "name": "Telegram support",
                       "id": "17"
-                    },
-                    "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                    }
                   }
                 ],
                 "next": false,
@@ -4260,13 +4304,6 @@
           {
             "name": "cursor.value",
             "description": "Sort value of that thread as returned in next_cursor. Unset when the\nthread had no value for the sort field (e.g. no queue).",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "conversation_id",
-            "description": "Conversation whose variables are merged into Thread.variables instead of\nthe current or last one. Valid with a single thread in ids.",
             "in": "query",
             "required": false,
             "type": "string"
@@ -4474,7 +4511,7 @@
         "operationId": "ThreadManagement_Get",
         "responses": {
           "200": {
-            "description": "The thread; conversation_id is its currently open conversation and is unset when none is open.",
+            "description": "The thread.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.Thread"
             },
@@ -4565,8 +4602,7 @@
                   "type": "THREAD_CHANNEL_TYPE_TELEGRAM_BOT",
                   "name": "Telegram support",
                   "id": "17"
-                },
-                "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                }
               }
             }
           },
@@ -4715,7 +4751,7 @@
       "get": {
         "summary": "Lists the conversations of a thread, newest first. Available to whoever may\nread the thread's message history.",
         "description": "Example request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/conversations?page=1\u0026size=20\n```",
-        "operationId": "Conversations_ListConversations",
+        "operationId": "ConversationService_ListConversations",
         "responses": {
           "200": {
             "description": "Conversations, newest first. The first one is still open: it has no closed_at and no close_reason.",
@@ -4766,7 +4802,7 @@
           },
           {
             "name": "page",
-            "description": "Page number (1-based).",
+            "description": "Page number (1-based). Unset returns the first page.",
             "in": "query",
             "required": false,
             "type": "integer",
@@ -4774,7 +4810,7 @@
           },
           {
             "name": "size",
-            "description": "Number of conversations per page, at most 100.",
+            "description": "Number of conversations per page, at most 100. Unset returns 20.",
             "in": "query",
             "required": false,
             "type": "integer",
@@ -4782,7 +4818,7 @@
           }
         ],
         "tags": [
-          "webitel.im.api.gateway.v1.Conversations"
+          "webitel.im.api.gateway.v1.ConversationService"
         ]
       }
     },
@@ -4828,12 +4864,58 @@
     "/im/v1/threads/{thread_id}/left_threads/messages": {
       "get": {
         "summary": "Searches messages grouped by the user's closed membership periods\nwithin a thread. Active memberships are excluded — their\nmessages are available via SearchThreadMessagesHistory.",
+        "description": "Messages of the caller's closed membership periods, newest first.\n\nExample request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/left_threads/messages?size=2\n```",
         "operationId": "MessageHistory_SearchLeftThreadsMessagesHistory",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "Messages, newest first. Every message carries the conversation it belongs to; messages outside any conversation have no conversation_id.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.SearchMessageHistoryResponse"
+            },
+            "examples": {
+              "application/json": {
+                "items": [
+                  {
+                    "id": "0193a2f1-7b30-7c11-9d02-4a5b6c7d8e21",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "sender": {
+                      "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                      "contact": {
+                        "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                        "name": "Andrii Melnyk",
+                        "type": "webitel"
+                      },
+                      "role": "ROLE_MEMBER"
+                    },
+                    "type": 1,
+                    "body": "Order 47950 is on its way, it will arrive tomorrow.",
+                    "created_at": "1765102900000",
+                    "seq": "289",
+                    "conversation_id": "0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22"
+                  },
+                  {
+                    "id": "0193a2f0-9c12-7a41-8b03-3e4f5a6b7c19",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "sender": {
+                      "id": "0193a7c2-5b20-7a11-8c01-3d4e5f607182",
+                      "contact": {
+                        "id": "0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51",
+                        "name": "Olena Kovalenko",
+                        "type": "telegram"
+                      },
+                      "role": "ROLE_OWNER"
+                    },
+                    "type": 1,
+                    "body": "When will order 47950 arrive?",
+                    "created_at": "1765102830000",
+                    "seq": "288",
+                    "conversation_id": "0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22"
+                  }
+                ],
+                "next_cursor": {
+                  "id": "0193a2f0-9c12-7a41-8b03-3e4f5a6b7c19"
+                }
+              }
             }
           },
           "default": {
@@ -5500,7 +5582,7 @@
     "/im/v1/threads/{thread_id}/variables": {
       "get": {
         "summary": "Retrieves all variables for a specific thread.",
-        "description": "Returns the thread's own variables merged with the variables of the current or last conversation; pass conversation_id to merge in another conversation.\n\nExample request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/variables?conversation_id=0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\n```",
+        "description": "Returns the thread's own variables merged with the variables of the open conversation, or of conversation_id when passed; with none open and none passed, only the thread's own.\n\nExample request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/variables?conversation_id=0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\n```",
         "operationId": "ThreadManagement_LocateVariables",
         "responses": {
           "200": {
@@ -5556,7 +5638,7 @@
           },
           {
             "name": "conversation_id",
-            "description": "Conversation whose variables are merged in instead of the current or last one.",
+            "description": "Conversation whose variables are merged in instead of the open one.",
             "in": "query",
             "required": false,
             "type": "string"
@@ -5826,7 +5908,7 @@
     "/im/v1/{thread_id}/messages": {
       "get": {
         "summary": "Searches messages within a specific thread.\nSupports cursor-based pagination and field selection.",
-        "description": "Pass conversation_id to get the messages of one conversation only; take it from Thread.conversation_id, HistoryMessage.conversation_id or the conversation list.\n\nExample request:\n\n```\nGET /im/v1/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/messages?conversation_id=0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\u0026size=3\n```",
+        "description": "Pass conversation_id to get the messages of one conversation only; take it from HistoryMessage.conversation_id or the conversation list.\n\nExample request:\n\n```\nGET /im/v1/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/messages?conversation_id=0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\u0026size=3\n```",
         "operationId": "MessageHistory_SearchThreadMessagesHistory",
         "responses": {
           "200": {
@@ -6482,7 +6564,7 @@
         "CONVERSATION_CLOSE_REASON_FLOW_LOST"
       ],
       "default": "CONVERSATION_CLOSE_REASON_UNSPECIFIED",
-      "description": "ConversationCloseReason is why a conversation was closed.\n\n - CONVERSATION_CLOSE_REASON_UNSPECIFIED: The conversation is still open.\n - CONVERSATION_CLOSE_REASON_FLOW_END: The bot's flow finished and no operators were left.\n - CONVERSATION_CLOSE_REASON_FLOW_ERR: The bot's flow finished with an error and no operators were left.\n - CONVERSATION_CLOSE_REASON_CLIENT_LEAVE: The client left with /close, even while an operator was still in the thread.\n - CONVERSATION_CLOSE_REASON_AGENT_LEAVE: The last operator left after the bot's flow had ended.\n - CONVERSATION_CLOSE_REASON_FLOW_LOST: The bot's flow was lost (e.g. flow service restart) and no operators were left."
+      "description": "ConversationCloseReason is why a conversation was closed.\n\n - CONVERSATION_CLOSE_REASON_UNSPECIFIED: Not set.\n - CONVERSATION_CLOSE_REASON_FLOW_END: The bot's flow finished and no operators were left.\n - CONVERSATION_CLOSE_REASON_FLOW_ERR: The bot's flow finished with an error and no operators were left.\n - CONVERSATION_CLOSE_REASON_CLIENT_LEAVE: The client left with /close, even while an operator was still in the thread.\n - CONVERSATION_CLOSE_REASON_AGENT_LEAVE: The last operator left after the bot's flow had ended.\n - CONVERSATION_CLOSE_REASON_FLOW_LOST: The bot's flow was lost (e.g. flow service restart) and no operators were left."
     },
     "webitel.im.api.gateway.v1.CreateBotRequest": {
       "type": "object",
@@ -8470,10 +8552,6 @@
         "thread_id": {
           "type": "string",
           "description": "Thread identifier. Set by SearchLeft only, where id is the caller's\nmembership-period id and thread_id is the thread itself. Empty elsewhere: use id."
-        },
-        "conversation_id": {
-          "type": "string",
-          "description": "The thread's currently open conversation. Empty when none is open."
         }
       },
       "description": "Thread represents a thread (aka chat or conversation) entity."
@@ -8974,7 +9052,7 @@
         },
         "conversation_id": {
           "type": "string",
-          "description": "Conversation whose variables are merged in. Empty when there is none."
+          "description": "Conversation whose variables are merged in: the requested one, otherwise\nthe open one. Empty when none is open and none was requested."
         }
       },
       "description": "ThreadVariables contains all variables associated with a thread."

@@ -20,7 +20,7 @@ service MessageHistory {
   rpc SearchThreadMessagesHistory(SearchMessageHistoryRequest) returns (SearchMessageHistoryResponse) {
     option (google.api.http) = {get: "/im/v1/{thread_id}/messages"};
     option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
-      description: "Pass conversation_id to get the messages of one conversation only; take it from Thread.conversation_id, HistoryMessage.conversation_id or the conversation list.\n\nExample request:\n\n```\nGET /im/v1/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/messages?conversation_id=0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11&size=3\n```"
+      description: "Pass conversation_id to get the messages of one conversation only; take it from HistoryMessage.conversation_id or the conversation list.\n\nExample request:\n\n```\nGET /im/v1/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/messages?conversation_id=0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11&size=3\n```"
       responses: {
         key: "200"
         value: {
@@ -39,6 +39,19 @@ service MessageHistory {
   // messages are available via SearchThreadMessagesHistory.
   rpc SearchLeftThreadsMessagesHistory(SearchLeftThreadsMessageHistoryRequest) returns (SearchMessageHistoryResponse) {
     option (google.api.http) = {get: "/im/v1/threads/{thread_id}/left_threads/messages"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Messages of the caller's closed membership periods, newest first.\n\nExample request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/left_threads/messages?size=2\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Messages, newest first. Every message carries the conversation it belongs to; messages outside any conversation have no conversation_id."
+          examples: {
+            key: "application/json"
+            value: "{\"items\":[{\"id\":\"0193a2f1-7b30-7c11-9d02-4a5b6c7d8e21\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Order 47950 is on its way, it will arrive tomorrow.\",\"created_at\":\"1765102900000\",\"seq\":\"289\",\"conversation_id\":\"0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\"},{\"id\":\"0193a2f0-9c12-7a41-8b03-3e4f5a6b7c19\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7c2-5b20-7a11-8c01-3d4e5f607182\",\"contact\":{\"id\":\"0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51\",\"name\":\"Olena Kovalenko\",\"type\":\"telegram\"},\"role\":\"ROLE_OWNER\"},\"type\":1,\"body\":\"When will order 47950 arrive?\",\"created_at\":\"1765102830000\",\"seq\":\"288\",\"conversation_id\":\"0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\"}],\"next_cursor\":{\"id\":\"0193a2f0-9c12-7a41-8b03-3e4f5a6b7c19\"}}"
+          }
+        }
+      }
+    };
   }
 
   // Full-text search over message bodies. Scoped to a single thread when
@@ -47,6 +60,19 @@ service MessageHistory {
   // to the message by passing its id as the history cursor.
   rpc SearchMessages(SearchMessagesRequest) returns (SearchMessageHistoryResponse) {
     option (google.api.http) = {get: "/im/v1/messages/search"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Matches across every thread the caller is a member of unless thread_id is set.\n\nExample request:\n\n```\nGET /im/v1/messages/search?q=order%2048213&size=2\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Matches, newest first. A match in a client thread carries its conversation_id; a match outside any conversation (e.g. an internal thread) has none."
+          examples: {
+            key: "application/json"
+            value: "{\"items\":[{\"id\":\"0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Your order 48213 has been shipped.\",\"created_at\":\"1765195512000\",\"seq\":\"412\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"},{\"id\":\"0193a7d0-3a21-7d62-9c4e-7f8a9b0c1d26\",\"thread_id\":\"0193a6e1-4d2c-7b3a-9e18-5f6a7b8c9d02\",\"sender\":{\"id\":\"0193a6e1-4d40-7c5b-8a29-6b7c8d9e0f13\",\"contact\":{\"id\":\"0193a0f6-4c5d-7e6f-8a71-3c4d5e6f7084\",\"name\":\"Iryna Bondar\",\"type\":\"webitel\"},\"role\":\"ROLE_OWNER\"},\"type\":1,\"body\":\"Can you check order 48213 before it ships?\",\"created_at\":\"1765194900000\",\"seq\":\"57\"}],\"next_cursor\":{\"id\":\"0193a7d0-3a21-7d62-9c4e-7f8a9b0c1d26\"}}"
+          }
+        }
+      }
+    };
   }
 
   // Returns the edit and deletion history of a single message, oldest first.
