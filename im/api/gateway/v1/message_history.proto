@@ -2,12 +2,13 @@ syntax = "proto3";
 package webitel.im.api.gateway.v1;
 
 import "api/gateway/v1/message.proto";
+import "api/gateway/v1/peer.proto";
 import "api/gateway/v1/thread_member.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/any.proto";
 import "google/protobuf/struct.proto";
-import "api/gateway/v1/peer.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
 
 option go_package = "github.com/webitel/im-gateway-service/gen/api/gateway/v1;gateway";
 
@@ -17,14 +18,40 @@ service MessageHistory {
   // Searches messages within a specific thread.
   // Supports cursor-based pagination and field selection.
   rpc SearchThreadMessagesHistory(SearchMessageHistoryRequest) returns (SearchMessageHistoryResponse) {
-    option (google.api.http) = {get: "/v1/{thread_id}/messages"};
+    option (google.api.http) = {get: "/im/v1/{thread_id}/messages"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Pass conversation_id to get the messages of one conversation only; take it from HistoryMessage.conversation_id or the conversation list.\n\nExample request:\n\n```\nGET /im/v1/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/messages?conversation_id=0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11&size=3\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Messages, newest first. Every message carries the conversation it belongs to; messages outside any conversation have no conversation_id."
+          examples: {
+            key: "application/json"
+            value: "{\"items\":[{\"id\":\"0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Your order 48213 has been shipped.\",\"created_at\":\"1765195512000\",\"seq\":\"412\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"},{\"id\":\"0193a7da-1c60-7e02-a1b2-5c6d7e8f9a04\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"type\":4,\"created_at\":\"1765195410000\",\"seq\":\"411\",\"system\":{\"type\":\"user_joined\",\"metadata\":{\"member_id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\"}},\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"},{\"id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b10\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7c2-5b20-7a11-8c01-3d4e5f607182\",\"contact\":{\"id\":\"0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51\",\"name\":\"Olena Kovalenko\",\"type\":\"telegram\"},\"role\":\"ROLE_OWNER\"},\"type\":1,\"body\":\"Hi, where is my order?\",\"created_at\":\"1765195320000\",\"seq\":\"410\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"}],\"next_cursor\":{\"id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b10\"},\"updates_cursor\":\"Ab3kZ2xvYmFsOjE3NjUxOTU1MTIwMDA\"}"
+          }
+        }
+      }
+    };
   }
 
   // Searches messages grouped by the user's closed membership periods
   // within a thread. Active memberships are excluded — their
   // messages are available via SearchThreadMessagesHistory.
   rpc SearchLeftThreadsMessagesHistory(SearchLeftThreadsMessageHistoryRequest) returns (SearchMessageHistoryResponse) {
-    option (google.api.http) = {get: "/v1/threads/{thread_id}/left_threads/messages"};
+    option (google.api.http) = {get: "/im/v1/threads/{thread_id}/left_threads/messages"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Messages of the caller's closed membership periods, newest first.\n\nExample request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/left_threads/messages?size=2\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Messages, newest first. Every message carries the conversation it belongs to; messages outside any conversation have no conversation_id."
+          examples: {
+            key: "application/json"
+            value: "{\"items\":[{\"id\":\"0193a2f1-7b30-7c11-9d02-4a5b6c7d8e21\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Order 47950 is on its way, it will arrive tomorrow.\",\"created_at\":\"1765102900000\",\"seq\":\"289\",\"conversation_id\":\"0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\"},{\"id\":\"0193a2f0-9c12-7a41-8b03-3e4f5a6b7c19\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7c2-5b20-7a11-8c01-3d4e5f607182\",\"contact\":{\"id\":\"0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51\",\"name\":\"Olena Kovalenko\",\"type\":\"telegram\"},\"role\":\"ROLE_OWNER\"},\"type\":1,\"body\":\"When will order 47950 arrive?\",\"created_at\":\"1765102830000\",\"seq\":\"288\",\"conversation_id\":\"0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\"}],\"next_cursor\":{\"id\":\"0193a2f0-9c12-7a41-8b03-3e4f5a6b7c19\"}}"
+          }
+        }
+      }
+    };
   }
 
   // Full-text search over message bodies. Scoped to a single thread when
@@ -32,13 +59,26 @@ service MessageHistory {
   // Each hit carries its thread_id, so a client can open that dialog and jump
   // to the message by passing its id as the history cursor.
   rpc SearchMessages(SearchMessagesRequest) returns (SearchMessageHistoryResponse) {
-    option (google.api.http) = {get: "/v1/messages/search"};
+    option (google.api.http) = {get: "/im/v1/messages/search"};
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Matches across every thread the caller is a member of unless thread_id is set.\n\nExample request:\n\n```\nGET /im/v1/messages/search?q=order%2048213&size=2\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Matches, newest first. A match in a client thread carries its conversation_id; a match outside any conversation (e.g. an internal thread) has none."
+          examples: {
+            key: "application/json"
+            value: "{\"items\":[{\"id\":\"0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15\",\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Your order 48213 has been shipped.\",\"created_at\":\"1765195512000\",\"seq\":\"412\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"},{\"id\":\"0193a7d0-3a21-7d62-9c4e-7f8a9b0c1d26\",\"thread_id\":\"0193a6e1-4d2c-7b3a-9e18-5f6a7b8c9d02\",\"sender\":{\"id\":\"0193a6e1-4d40-7c5b-8a29-6b7c8d9e0f13\",\"contact\":{\"id\":\"0193a0f6-4c5d-7e6f-8a71-3c4d5e6f7084\",\"name\":\"Iryna Bondar\",\"type\":\"webitel\"},\"role\":\"ROLE_OWNER\"},\"type\":1,\"body\":\"Can you check order 48213 before it ships?\",\"created_at\":\"1765194900000\",\"seq\":\"57\"}],\"next_cursor\":{\"id\":\"0193a7d0-3a21-7d62-9c4e-7f8a9b0c1d26\"}}"
+          }
+        }
+      }
+    };
   }
 
   // Returns the edit and deletion history of a single message, oldest first.
   // Readable by every member of the thread the message belongs to.
   rpc GetMessageRevisions(GetMessageRevisionsRequest) returns (GetMessageRevisionsResponse) {
-    option (google.api.http) = {get: "/v1/messages/{message_id}/revisions"};
+    option (google.api.http) = {get: "/im/v1/messages/{message_id}/revisions"};
   }
 
 }
@@ -151,6 +191,12 @@ message SearchMessageHistoryRequest {
       gte: 1
       lte: 100
     },
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  // Only messages of this conversation.
+  string conversation_id = 8 [
+    (buf.validate.field).string.uuid = true,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
 }
@@ -377,6 +423,11 @@ message HistoryMessage {
   // Members the message could not be delivered to, with the provider's reason.
   // Empty when it reached everyone; an entry is dropped once a later delivery succeeds.
   repeated DeliveryFailure failures = 27;
+
+  // Conversation the message belongs to. Empty for messages outside any
+  // conversation: internal threads, a welcome before the client's first
+  // message, messages sent before conversations were introduced.
+  string conversation_id = 28;
 }
 
 // DeliveryFailure is one member a message could not be delivered to.
@@ -385,7 +436,17 @@ message DeliveryFailure {
   DeliveryError error = 2;
 }
 
-// DeliveryError is a provider's delivery failure, e.g. {code: "403", message: "bot was blocked by the user"}.
+// DeliveryError is a delivery failure reported for one recipient.
+//
+// code is a stable, channel-independent value for the client to branch on:
+//   file_too_large        - an attachment exceeds the channel's size limit
+//   file_unavailable      - the channel could not fetch or read an attachment
+//   unsupported_media     - the channel does not accept this content/file type
+//   recipient_unavailable - the recipient blocked the bot, left, or is unreachable
+//   channel_unavailable   - the channel or im-providers could not be reached
+//   send_failed           - any other rejection
+// message is the provider's raw, human-readable detail (not for display logic),
+// e.g. {code: "recipient_unavailable", message: "bot was blocked by the user"}.
 message DeliveryError {
   string code = 1;
   string message = 2;

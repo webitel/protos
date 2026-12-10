@@ -7,6 +7,7 @@ import "google/api/annotations.proto";
 import "proto/webitel/option.proto";
 import "lookup.proto";
 import "filter.proto";
+import "working_schedule.proto";
 
 option go_package = "github.com/webitel/protos/wfm;wfm";
 
@@ -43,9 +44,21 @@ service ForecastCalculationService {
     option (google.api.http) = {delete: "/wfm/lookups/forecast_calculation/{id}"};
   }
 
+  // Runs the procedure of a form, saved or not, to check what it returns. The first argument is
+  // always the caller's domain id, which the form cannot set, and the procedure must filter by it.
+  // The form's arguments follow in their order: $__teamId() - team_id; $__timeFrom() and
+  // $__timeTo() - the start of the first day of date and the start of the day after the last one,
+  // in time_zone; $__timezone() - time_zone; any other argument as text. team_id is read as the
+  // caller, so a team of another domain is not found. Refusals:
+  // storage.forecast_calculation.procedure (404) and procedure_ambiguous - no or several such functions in schema wfm; timeout, read_only,
+  // too_many_rows (more than 10000 hours) - the procedure ran too long, wrote or returned too
+  // much; busy (503) - no free connection to the forecast database.
   rpc ExecuteForecastCalculation(ExecuteForecastCalculationRequest) returns (ExecuteForecastCalculationResponse) {
     option (option.access) = ACTION_READ;
-    option (google.api.http) = {get: "/wfm/lookups/forecast_calculation/{id}/execute"};
+    option (google.api.http) = {
+      post: "/wfm/lookups/forecast_calculation/execute"
+      body: "*"
+    };
   }
 }
 
@@ -145,22 +158,28 @@ message DeleteForecastCalculationResponse {
 }
 
 message ExecuteForecastCalculationRequest {
-  int64 id = 1 [
-    (buf.validate.field).required = true,
-    (buf.validate.field).int64.gt = 0
-  ];
+  // The form as it is; only procedure and args are used.
+  ForecastCalculation item = 1 [(buf.validate.field).required = true];
 
-  int64 team_id = 3;
-  FilterBetween forecast_data = 2;
+  int64 team_id = 2 [(buf.validate.field).int64.gt = 0];
+  DateRange date = 3 [(buf.validate.field).required = true];
+
+  // IANA name, such as "Europe/Kyiv".
+  string time_zone = 4 [(buf.validate.field).string.min_len = 1];
+
+  // How many hours to return; 20 when absent.
+  optional int32 size = 5 [(buf.validate.field).int32 = {
+    gt: 0
+    lte: 10000
+  }];
 }
 
 message ExecuteForecastCalculationResponse {
-  message Forecast {
-    int64 timestamp = 1;
-    int64 agents = 2;
-  }
+  // The first size hours, in time order; date is the day in time_zone.
+  repeated ForecastHour items = 1;
 
-  repeated Forecast items = 1;
+  // All the hours the procedure returned.
+  int64 total = 2;
 }
 
 message ForecastCalculation {
