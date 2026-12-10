@@ -1,0 +1,125 @@
+syntax = "proto3";
+
+package webitel.ai.v1;
+
+option go_package = "github.com/webitel/webitel-ai-hub/api/ai/v1;aiv1";
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "v1/common.proto";
+
+// ModelClass is the pricing / capability tier of a catalog model.
+enum ModelClass {
+  MODEL_CLASS_UNSPECIFIED = 0;
+  // Lowest-cost / smallest models.
+  MODEL_CLASS_LITE = 1;
+  // Balanced latency and quality.
+  MODEL_CLASS_FLASH = 2;
+  // Highest capability / premium models.
+  MODEL_CLASS_PRO = 3;
+}
+
+// UnitType is the primary billable unit for usage of a model.
+// Secondary usage metrics (chunks, session wall time, …) go to usage meta, not here.
+enum UnitType {
+  UNIT_TYPE_UNSPECIFIED = 0;
+  // Token-based billing (LLM, embedding, …).
+  UNIT_TYPE_TOKENS = 1;
+  // Character-based billing (typical TTS vendors).
+  UNIT_TYPE_CHARACTERS = 2;
+  // Audio duration in milliseconds (STT / realtime audio).
+  UNIT_TYPE_AUDIO_MS = 3;
+  // Query–document pairs (reranker).
+  UNIT_TYPE_PAIRS = 4;
+}
+
+// ModelSource records how a catalog row was written.
+enum ModelSource {
+  MODEL_SOURCE_UNSPECIFIED = 0;
+  // Bundled seed data.
+  MODEL_SOURCE_SEED = 1;
+  // Synced from an upstream hub catalog.
+  MODEL_SOURCE_HUB_SYNC = 2;
+  // Manually upserted by an operator.
+  MODEL_SOURCE_MANUAL = 3;
+}
+
+// ModelService exposes the read-only model catalog for pickers.
+service ModelService {
+  // ListModels returns catalog models matching the filters.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse) {
+    option (google.api.http) = {
+      get: "/v1/ai/models"
+    };
+  }
+
+  // GetModel returns a single catalog model by id.
+  rpc GetModel(GetModelRequest) returns (GetModelResponse) {
+    option (google.api.http) = {
+      get: "/v1/ai/models/{id}"
+    };
+  }
+}
+
+// Model is a global catalog entry for a vendor model.
+message Model {
+  // Output only. Unique identifier (UUID).
+  string id = 1;
+  // Provider name (openai, gemini, …).
+  string provider = 2;
+  // Vendor API surface this model is available on.
+  Tier tier = 3;
+  // Capability class of the model.
+  CapabilityType type = 4;
+  // Vendor model id (e.g. gpt-4o, gemini-2.0-flash).
+  string name = 5;
+  // Pricing / capability class.
+  ModelClass class = 6;
+  // Primary billable unit for usage.
+  UnitType unit_type = 7;
+  // Capability flags and metadata.
+  google.protobuf.Struct capabilities = 8;
+  // How this row was written.
+  ModelSource source = 9;
+}
+
+// ListModelsRequest parameters.
+message ListModelsRequest {
+  // Page size, up to 100. Empty returns the default page size (20).
+  int32 size = 1 [(buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // Page number, starting from 1. Empty returns the first page.
+  int32 page = 2 [(buf.validate.field).int32.gte = 0];
+  // Fields to return. Empty returns id, provider, tier, type, name, class, unit_type.
+  repeated string fields = 3;
+  // Comma-separated fields, "-" for descending: provider, name, type, class.
+  // Default: provider,name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.
+  string sort = 4;
+  // Optional provider filter.
+  string provider = 5;
+  // Tiers to include; empty means any. Values are OR-ed.
+  repeated Tier tiers = 6 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  // Types to include; empty means any. Values are OR-ed.
+  repeated CapabilityType types = 7 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  // Classes to include; empty means any. Values are OR-ed.
+  repeated ModelClass classes = 8 [(buf.validate.field).repeated.items.enum.defined_only = true];
+}
+
+// ListModelsResponse is a page of catalog models.
+message ListModelsResponse {
+  repeated Model items = 1;
+  // Whether a next page exists.
+  bool next = 2;
+}
+
+// GetModelRequest selects a model by id.
+message GetModelRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // Fields to return. Empty returns the default detail set.
+  repeated string fields = 2;
+}
+
+// GetModelResponse wraps the model.
+message GetModelResponse {
+  Model model = 1;
+}

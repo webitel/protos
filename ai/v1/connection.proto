@@ -1,0 +1,260 @@
+syntax = "proto3";
+
+package webitel.ai.v1;
+
+option go_package = "github.com/webitel/webitel-ai-hub/api/ai/v1;aiv1";
+
+import "buf/validate/validate.proto";
+import "general.proto";
+import "google/api/annotations.proto";
+import "v1/common.proto";
+
+// ConnectionMode is who owns the provider credential.
+enum ConnectionMode {
+  CONNECTION_MODE_UNSPECIFIED = 0;
+  // Webitel-managed (resold) credential.
+  CONNECTION_MODE_RESOLD = 1;
+  // Customer brings their own vendor key.
+  CONNECTION_MODE_BYOK = 2;
+  // Customer brings their own model endpoint.
+  CONNECTION_MODE_BYOM = 3;
+}
+
+// ApiKey is a bearer / API-key credential.
+message ApiKey {
+  // Input only. Secret API key; omitted in responses.
+  string api_key = 1;
+  // Output only. Whether an API key is stored.
+  bool api_key_set = 2;
+}
+
+// GcpServiceAccount is a Google Cloud service-account credential.
+message GcpServiceAccount {
+  // Input only. Service account JSON; omitted in responses.
+  string service_account_json = 1;
+  // Output only. Whether a service account is stored.
+  bool service_account_set = 2;
+}
+
+// AzureAd is an Azure AD client-credentials credential.
+message AzureAd {
+  // Azure AD tenant id (safe to return).
+  string tenant_id = 1;
+  // Azure AD application (client) id (safe to return).
+  string client_id = 2;
+  // Input only. Client secret; omitted in responses.
+  string client_secret = 3;
+  // Output only. Whether a client secret is stored.
+  bool client_secret_set = 4;
+}
+
+// ConnectionService manages provider connections (keys and access mode).
+service ConnectionService {
+  // ListConnections returns connections in the caller's domain.
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
+    option (google.api.http) = {
+      get: "/v1/ai/connections"
+    };
+  }
+
+  // GetConnection returns a single connection by id.
+  rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse) {
+    option (google.api.http) = {
+      get: "/v1/ai/connections/{id}"
+    };
+  }
+
+  // CreateConnection registers a connection.
+  // Current version accepts CONNECTION_MODE_BYOK only; RESOLD and BYOM are reserved.
+  rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse) {
+    option (google.api.http) = {
+      post: "/v1/ai/connections",
+      body: "connection"
+    };
+  }
+
+  // UpdateConnection updates a connection; empty credential secrets keep stored values.
+  rpc UpdateConnection(UpdateConnectionRequest) returns (UpdateConnectionResponse) {
+    option (google.api.http) = {
+      patch: "/v1/ai/connections/{id}",
+      body: "connection"
+    };
+  }
+
+  // EnableConnection sets enabled to true.
+  rpc EnableConnection(EnableConnectionRequest) returns (EnableConnectionResponse) {
+    option (google.api.http) = {
+      post: "/v1/ai/connections/{id}/enable",
+      body: "*"
+    };
+  }
+
+  // DisableConnection sets enabled to false.
+  rpc DisableConnection(DisableConnectionRequest) returns (DisableConnectionResponse) {
+    option (google.api.http) = {
+      post: "/v1/ai/connections/{id}/disable",
+      body: "*"
+    };
+  }
+}
+
+// Connection is a provider connection.
+message Connection {
+  // Output only. Unique identifier (UUID).
+  string id = 1;
+  // Output only. Owning domain id.
+  int64 domain_id = 2;
+  // Required. Human-readable name unique within the domain.
+  string name = 3;
+  // Immutable. Provider name (openai, gemini, anthropic, …).
+  string provider = 4;
+  // Immutable. Vendor API surface.
+  Tier tier = 5;
+  // Immutable. Credential ownership mode.
+  // Current version: create accepts CONNECTION_MODE_BYOK only; RESOLD and BYOM are reserved for later versions.
+  ConnectionMode mode = 6;
+  // Network endpoint (Azure / custom); empty when unused. Must be http(s) when set.
+  string base_url = 7 [
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).string.uri = true,
+    (buf.validate.field).cel = {
+      id: "ai.connection.base_url_http_scheme"
+      message: "base_url must be an http(s) URL"
+      expression: "this.startsWith('https://') || this.startsWith('http://')"
+    }
+  ];
+  // Cloud region (Vertex); empty for most consumer APIs.
+  // Kept on Connection with zero_retention: both describe the account/key/project endpoint.
+  string region = 8;
+  // Whether the connection requires zero-retention capable models.
+  // Kept on Connection: residency/ZDR posture belongs to the credentials endpoint, not a single profile.
+  bool zero_retention = 9;
+  // Output only. Whether the connection accepts new use; changed via Enable/Disable.
+  bool enabled = 10;
+  // Credential payload. Unset oneof means no vendor secret (reserved for future BYOM-none).
+  // Secrets are input-only; responses expose only non-secret fields and *_set flags.
+  oneof credentials {
+    ApiKey api_key = 11;
+    GcpServiceAccount gcp_service_account = 12;
+    AzureAd azure_ad = 13;
+  }
+  // Output only. Creation time, Unix ms.
+  int64 created_at = 20;
+  // Output only. Last update time, Unix ms.
+  int64 updated_at = 21;
+  // Output only. User who created the connection.
+  general.Lookup created_by = 22;
+  // Output only. User who last updated the connection.
+  general.Lookup updated_by = 23;
+}
+
+// ListConnectionsRequest parameters.
+message ListConnectionsRequest {
+  // Page size, up to 100. Empty returns the default page size (20).
+  int32 size = 1 [(buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // Page number, starting from 1. Empty returns the first page.
+  int32 page = 2 [(buf.validate.field).int32.gte = 0];
+  // Fields to return. Empty returns id, name, provider, tier, mode, enabled.
+  repeated string fields = 3;
+  // Comma-separated fields, "-" for descending: name, created_at, provider, enabled.
+  // Default: name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.
+  string sort = 4;
+  // Search by name. * matches any characters.
+  string q = 5;
+  // Optional provider filter.
+  string provider = 6;
+  // Modes to include; empty means any. Values are OR-ed.
+  repeated ConnectionMode modes = 7 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  // Tiers to include; empty means any. Values are OR-ed.
+  repeated Tier tiers = 8 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  // Filter by enabled. Unset returns both.
+  optional bool enabled = 9;
+}
+
+// ListConnectionsResponse is a page of connections.
+message ListConnectionsResponse {
+  repeated Connection items = 1;
+  // Whether a next page exists.
+  bool next = 2;
+}
+
+// GetConnectionRequest selects a connection by id.
+message GetConnectionRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // Fields to return. Empty returns id, name, provider, tier, mode, enabled, base_url, region, zero_retention.
+  repeated string fields = 2;
+}
+
+// GetConnectionResponse wraps the connection.
+message GetConnectionResponse {
+  Connection connection = 1;
+}
+
+// CreateConnectionRequest wraps the connection to create.
+message CreateConnectionRequest {
+  option (buf.validate.message).cel = {
+    id: "ai.connection.name_required"
+    message: "connection name is required"
+    expression: "has(this.connection.name) && this.connection.name != ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "ai.connection.provider_required"
+    message: "connection provider is required"
+    expression: "has(this.connection.provider) && this.connection.provider != ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "ai.connection.tier_required"
+    message: "connection tier is required"
+    // CEL enums are ints; 0 = TIER_UNSPECIFIED.
+    expression: "this.connection.tier != 0"
+  };
+  option (buf.validate.message).cel = {
+    id: "ai.connection.mode_byok_only"
+    message: "current version supports CONNECTION_MODE_BYOK only; RESOLD and BYOM are reserved"
+    expression: "this.connection.mode == 2"
+  };
+  option (buf.validate.message).cel = {
+    id: "ai.connection.credentials_required"
+    message: "credentials are required for BYOK"
+    expression: "has(this.connection.api_key) || has(this.connection.gcp_service_account) || has(this.connection.azure_ad)"
+  };
+  Connection connection = 1 [(buf.validate.field).required = true];
+}
+
+// CreateConnectionResponse wraps the created connection.
+message CreateConnectionResponse {
+  Connection connection = 1;
+}
+
+// UpdateConnectionRequest wraps the connection id and updated fields.
+message UpdateConnectionRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  Connection connection = 2 [(buf.validate.field).required = true];
+  // Fields present in the JSON body; filled by the gateway until update_mask is supported.
+  repeated string x_json_mask = 3;
+}
+
+// UpdateConnectionResponse wraps the updated connection.
+message UpdateConnectionResponse {
+  Connection connection = 1;
+}
+
+// EnableConnectionRequest enables a connection.
+message EnableConnectionRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// EnableConnectionResponse wraps the connection after enable.
+message EnableConnectionResponse {
+  Connection connection = 1;
+}
+
+// DisableConnectionRequest disables a connection.
+message DisableConnectionRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// DisableConnectionResponse wraps the connection after disable.
+message DisableConnectionResponse {
+  Connection connection = 1;
+}

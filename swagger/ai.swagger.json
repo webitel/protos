@@ -1,0 +1,1475 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "v1/common.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "ConnectionService",
+      "description": "ConnectionService manages provider connections (keys and access mode)."
+    },
+    {
+      "name": "ModelService",
+      "description": "ModelService exposes the read-only model catalog for pickers."
+    },
+    {
+      "name": "ProfileService",
+      "description": "ProfileService manages AI profiles bound to a connection."
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/ai/connections": {
+      "get": {
+        "summary": "ListConnections returns connections in the caller's domain.",
+        "operationId": "ListConnections",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ListConnectionsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "size",
+            "description": "Page size, up to 100. Empty returns the default page size (20).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "page",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns id, name, provider, tier, mode, enabled.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "sort",
+            "description": "Comma-separated fields, \"-\" for descending: name, created_at, provider, enabled.\nDefault: name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "q",
+            "description": "Search by name. * matches any characters.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "provider",
+            "description": "Optional provider filter.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "modes",
+            "description": "Modes to include; empty means any. Values are OR-ed.\n\n - CONNECTION_MODE_RESOLD: Webitel-managed (resold) credential.\n - CONNECTION_MODE_BYOK: Customer brings their own vendor key.\n - CONNECTION_MODE_BYOM: Customer brings their own model endpoint.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CONNECTION_MODE_UNSPECIFIED",
+                "CONNECTION_MODE_RESOLD",
+                "CONNECTION_MODE_BYOK",
+                "CONNECTION_MODE_BYOM"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "tiers",
+            "description": "Tiers to include; empty means any. Values are OR-ed.\n\n - TIER_CONSUMER: Consumer / public API surface.\n - TIER_ENTERPRISE: Enterprise / private API surface (Azure, Vertex, …).",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "TIER_UNSPECIFIED",
+                "TIER_CONSUMER",
+                "TIER_ENTERPRISE"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "enabled",
+            "description": "Filter by enabled. Unset returns both.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "ConnectionService"
+        ]
+      },
+      "post": {
+        "summary": "CreateConnection registers a connection.\nCurrent version accepts CONNECTION_MODE_BYOK only; RESOLD and BYOM are reserved.",
+        "operationId": "CreateConnection",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.CreateConnectionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "connection",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.Connection"
+            }
+          }
+        ],
+        "tags": [
+          "ConnectionService"
+        ]
+      }
+    },
+    "/v1/ai/connections/{id}": {
+      "get": {
+        "summary": "GetConnection returns a single connection by id.",
+        "operationId": "GetConnection",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.GetConnectionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns id, name, provider, tier, mode, enabled, base_url, region, zero_retention.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "ConnectionService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateConnection updates a connection; empty credential secrets keep stored values.",
+        "operationId": "UpdateConnection",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.UpdateConnectionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "connection",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.Connection"
+            }
+          },
+          {
+            "name": "x_json_mask",
+            "description": "Fields present in the JSON body; filled by the gateway until update_mask is supported.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "ConnectionService"
+        ]
+      }
+    },
+    "/v1/ai/connections/{id}/disable": {
+      "post": {
+        "summary": "DisableConnection sets enabled to false.",
+        "operationId": "DisableConnection",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.DisableConnectionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ConnectionService.DisableConnectionBody"
+            }
+          }
+        ],
+        "tags": [
+          "ConnectionService"
+        ]
+      }
+    },
+    "/v1/ai/connections/{id}/enable": {
+      "post": {
+        "summary": "EnableConnection sets enabled to true.",
+        "operationId": "EnableConnection",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.EnableConnectionResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ConnectionService.EnableConnectionBody"
+            }
+          }
+        ],
+        "tags": [
+          "ConnectionService"
+        ]
+      }
+    },
+    "/v1/ai/models": {
+      "get": {
+        "summary": "ListModels returns catalog models matching the filters.",
+        "operationId": "ListModels",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ListModelsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "size",
+            "description": "Page size, up to 100. Empty returns the default page size (20).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "page",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns id, provider, tier, type, name, class, unit_type.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "sort",
+            "description": "Comma-separated fields, \"-\" for descending: provider, name, type, class.\nDefault: provider,name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "provider",
+            "description": "Optional provider filter.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "tiers",
+            "description": "Tiers to include; empty means any. Values are OR-ed.\n\n - TIER_CONSUMER: Consumer / public API surface.\n - TIER_ENTERPRISE: Enterprise / private API surface (Azure, Vertex, …).",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "TIER_UNSPECIFIED",
+                "TIER_CONSUMER",
+                "TIER_ENTERPRISE"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "types",
+            "description": "Types to include; empty means any. Values are OR-ed.\n\n - CAPABILITY_TYPE_LLM: Large language model (chat / completion).\n - CAPABILITY_TYPE_TTS: Text-to-speech.\n - CAPABILITY_TYPE_STT: Speech-to-text.\n - CAPABILITY_TYPE_EMBEDDING: Embedding / vectorization model.\n - CAPABILITY_TYPE_REALTIME: Realtime (bidirectional audio / multimodal) session.\n - CAPABILITY_TYPE_RERANKER: Reranker model.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CAPABILITY_TYPE_UNSPECIFIED",
+                "CAPABILITY_TYPE_LLM",
+                "CAPABILITY_TYPE_TTS",
+                "CAPABILITY_TYPE_STT",
+                "CAPABILITY_TYPE_EMBEDDING",
+                "CAPABILITY_TYPE_REALTIME",
+                "CAPABILITY_TYPE_RERANKER"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "classes",
+            "description": "Classes to include; empty means any. Values are OR-ed.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MODEL_CLASS_UNSPECIFIED",
+                "MODEL_CLASS_LITE",
+                "MODEL_CLASS_FLASH",
+                "MODEL_CLASS_PRO"
+              ]
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "ModelService"
+        ]
+      }
+    },
+    "/v1/ai/models/{id}": {
+      "get": {
+        "summary": "GetModel returns a single catalog model by id.",
+        "operationId": "GetModel",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.GetModelResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns the default detail set.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "ModelService"
+        ]
+      }
+    },
+    "/v1/ai/profiles": {
+      "get": {
+        "summary": "ListProfiles returns profiles in the caller's domain.",
+        "operationId": "ListProfiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ListProfilesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "size",
+            "description": "Page size, up to 100. Empty returns the default page size (20).",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "page",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns id, name, type, state, default, connection, model.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "sort",
+            "description": "Comma-separated fields, \"-\" for descending: name, created_at, type, state.\nDefault: name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "q",
+            "description": "Search by name. * matches any characters.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "connection_ids",
+            "description": "Connection ids to include; empty means any. Values are OR-ed.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "types",
+            "description": "Types to include; empty means any. Values are OR-ed.\n\n - CAPABILITY_TYPE_LLM: Large language model (chat / completion).\n - CAPABILITY_TYPE_TTS: Text-to-speech.\n - CAPABILITY_TYPE_STT: Speech-to-text.\n - CAPABILITY_TYPE_EMBEDDING: Embedding / vectorization model.\n - CAPABILITY_TYPE_REALTIME: Realtime (bidirectional audio / multimodal) session.\n - CAPABILITY_TYPE_RERANKER: Reranker model.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CAPABILITY_TYPE_UNSPECIFIED",
+                "CAPABILITY_TYPE_LLM",
+                "CAPABILITY_TYPE_TTS",
+                "CAPABILITY_TYPE_STT",
+                "CAPABILITY_TYPE_EMBEDDING",
+                "CAPABILITY_TYPE_REALTIME",
+                "CAPABILITY_TYPE_RERANKER"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "states",
+            "description": "States to include; empty means any (archived excluded unless listed). Values are OR-ed.\n\n - PROFILE_STATE_ACTIVE: Profile is selectable for Resolve and defaults.\n - PROFILE_STATE_DISABLED: Profile is kept but excluded from Resolve defaults.\n - PROFILE_STATE_ARCHIVED: Soft-deleted; not returned in default listings.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PROFILE_STATE_UNSPECIFIED",
+                "PROFILE_STATE_ACTIVE",
+                "PROFILE_STATE_DISABLED",
+                "PROFILE_STATE_ARCHIVED"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "default",
+            "description": "Filter by default flag. Unset returns both.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "ProfileService"
+        ]
+      },
+      "post": {
+        "summary": "CreateProfile creates a profile.",
+        "operationId": "CreateProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.CreateProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.Profile"
+            }
+          }
+        ],
+        "tags": [
+          "ProfileService"
+        ]
+      }
+    },
+    "/v1/ai/profiles/{id}": {
+      "get": {
+        "summary": "GetProfile returns a single profile by id.",
+        "operationId": "GetProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.GetProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns the default set for detail views.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "ProfileService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateProfile updates a profile.",
+        "operationId": "UpdateProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.UpdateProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "profile",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.Profile"
+            }
+          },
+          {
+            "name": "x_json_mask",
+            "description": "Fields present in the JSON body; filled by the gateway until update_mask is supported.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "ProfileService"
+        ]
+      }
+    },
+    "/v1/ai/profiles/{id}/archive": {
+      "post": {
+        "summary": "ArchiveProfile soft-deletes a profile (PROFILE_STATE_ARCHIVED).\nHard delete / expunge is out of scope for this version.",
+        "operationId": "ArchiveProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ArchiveProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ProfileService.ArchiveProfileBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProfileService"
+        ]
+      }
+    },
+    "/v1/ai/profiles/{id}/disable": {
+      "post": {
+        "summary": "DisableProfile sets state to PROFILE_STATE_DISABLED.\nDisallowed transitions return FAILED_PRECONDITION.",
+        "operationId": "DisableProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.DisableProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ProfileService.DisableProfileBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProfileService"
+        ]
+      }
+    },
+    "/v1/ai/profiles/{id}/enable": {
+      "post": {
+        "summary": "EnableProfile sets state to PROFILE_STATE_ACTIVE.\nDisallowed transitions return FAILED_PRECONDITION.",
+        "operationId": "EnableProfile",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.EnableProfileResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.ai.v1.ProfileService.EnableProfileBody"
+            }
+          }
+        ],
+        "tags": [
+          "ProfileService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "general.Lookup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "general.UUIDLookup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "description": "UUIDLookup references a resource identified by UUID."
+    },
+    "google.protobuf.Any": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "google.protobuf.NullValue": {
+      "type": "string",
+      "enum": [
+        "NULL_VALUE"
+      ],
+      "default": "NULL_VALUE",
+      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a Value with a `null_value` set\nas a JSON `null` regardless of the integer value, and so will round trip to\na `0` value.\n\n - NULL_VALUE: Null value."
+    },
+    "google.rpc.Status": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/google.protobuf.Any"
+          }
+        }
+      }
+    },
+    "webitel.ai.v1.ApiKey": {
+      "type": "object",
+      "properties": {
+        "api_key": {
+          "type": "string",
+          "description": "Input only. Secret API key; omitted in responses."
+        },
+        "api_key_set": {
+          "type": "boolean",
+          "description": "Output only. Whether an API key is stored.",
+          "readOnly": true
+        }
+      },
+      "description": "ApiKey is a bearer / API-key credential."
+    },
+    "webitel.ai.v1.ArchiveProfileResponse": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/definitions/webitel.ai.v1.Profile"
+        }
+      },
+      "description": "ArchiveProfileResponse wraps the archived profile."
+    },
+    "webitel.ai.v1.AzureAd": {
+      "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Azure AD tenant id (safe to return)."
+        },
+        "client_id": {
+          "type": "string",
+          "description": "Azure AD application (client) id (safe to return)."
+        },
+        "client_secret": {
+          "type": "string",
+          "description": "Input only. Client secret; omitted in responses."
+        },
+        "client_secret_set": {
+          "type": "boolean",
+          "description": "Output only. Whether a client secret is stored.",
+          "readOnly": true
+        }
+      },
+      "description": "AzureAd is an Azure AD client-credentials credential."
+    },
+    "webitel.ai.v1.CapabilityType": {
+      "type": "string",
+      "enum": [
+        "CAPABILITY_TYPE_UNSPECIFIED",
+        "CAPABILITY_TYPE_LLM",
+        "CAPABILITY_TYPE_TTS",
+        "CAPABILITY_TYPE_STT",
+        "CAPABILITY_TYPE_EMBEDDING",
+        "CAPABILITY_TYPE_REALTIME",
+        "CAPABILITY_TYPE_RERANKER"
+      ],
+      "default": "CAPABILITY_TYPE_UNSPECIFIED",
+      "description": "CapabilityType is the AI capability class of a profile or model.\n\n - CAPABILITY_TYPE_LLM: Large language model (chat / completion).\n - CAPABILITY_TYPE_TTS: Text-to-speech.\n - CAPABILITY_TYPE_STT: Speech-to-text.\n - CAPABILITY_TYPE_EMBEDDING: Embedding / vectorization model.\n - CAPABILITY_TYPE_REALTIME: Realtime (bidirectional audio / multimodal) session.\n - CAPABILITY_TYPE_RERANKER: Reranker model."
+    },
+    "webitel.ai.v1.Connection": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Output only. Unique identifier (UUID).",
+          "readOnly": true
+        },
+        "domain_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Owning domain id.",
+          "readOnly": true
+        },
+        "name": {
+          "type": "string",
+          "description": "Required. Human-readable name unique within the domain."
+        },
+        "provider": {
+          "type": "string",
+          "description": "Immutable. Provider name (openai, gemini, anthropic, …)."
+        },
+        "tier": {
+          "$ref": "#/definitions/webitel.ai.v1.Tier",
+          "description": "Immutable. Vendor API surface."
+        },
+        "mode": {
+          "$ref": "#/definitions/webitel.ai.v1.ConnectionMode",
+          "description": "Immutable. Credential ownership mode.\nCurrent version: create accepts CONNECTION_MODE_BYOK only; RESOLD and BYOM are reserved for later versions."
+        },
+        "base_url": {
+          "type": "string",
+          "description": "Network endpoint (Azure / custom); empty when unused. Must be http(s) when set."
+        },
+        "region": {
+          "type": "string",
+          "description": "Cloud region (Vertex); empty for most consumer APIs.\nKept on Connection with zero_retention: both describe the account/key/project endpoint."
+        },
+        "zero_retention": {
+          "type": "boolean",
+          "description": "Whether the connection requires zero-retention capable models.\nKept on Connection: residency/ZDR posture belongs to the credentials endpoint, not a single profile."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Output only. Whether the connection accepts new use; changed via Enable/Disable.",
+          "readOnly": true
+        },
+        "api_key": {
+          "$ref": "#/definitions/webitel.ai.v1.ApiKey"
+        },
+        "gcp_service_account": {
+          "$ref": "#/definitions/webitel.ai.v1.GcpServiceAccount"
+        },
+        "azure_ad": {
+          "$ref": "#/definitions/webitel.ai.v1.AzureAd"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Creation time, Unix ms.",
+          "readOnly": true
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Last update time, Unix ms.",
+          "readOnly": true
+        },
+        "created_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only. User who created the connection.",
+          "readOnly": true
+        },
+        "updated_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only. User who last updated the connection.",
+          "readOnly": true
+        }
+      },
+      "description": "Connection is a provider connection."
+    },
+    "webitel.ai.v1.ConnectionMode": {
+      "type": "string",
+      "enum": [
+        "CONNECTION_MODE_UNSPECIFIED",
+        "CONNECTION_MODE_RESOLD",
+        "CONNECTION_MODE_BYOK",
+        "CONNECTION_MODE_BYOM"
+      ],
+      "default": "CONNECTION_MODE_UNSPECIFIED",
+      "description": "ConnectionMode is who owns the provider credential.\n\n - CONNECTION_MODE_RESOLD: Webitel-managed (resold) credential.\n - CONNECTION_MODE_BYOK: Customer brings their own vendor key.\n - CONNECTION_MODE_BYOM: Customer brings their own model endpoint."
+    },
+    "webitel.ai.v1.ConnectionService.DisableConnectionBody": {
+      "type": "object",
+      "description": "DisableConnectionRequest disables a connection."
+    },
+    "webitel.ai.v1.ConnectionService.EnableConnectionBody": {
+      "type": "object",
+      "description": "EnableConnectionRequest enables a connection."
+    },
+    "webitel.ai.v1.CreateConnectionResponse": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/webitel.ai.v1.Connection"
+        }
+      },
+      "description": "CreateConnectionResponse wraps the created connection."
+    },
+    "webitel.ai.v1.CreateProfileResponse": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/definitions/webitel.ai.v1.Profile"
+        }
+      },
+      "description": "CreateProfileResponse wraps the created profile."
+    },
+    "webitel.ai.v1.DisableConnectionResponse": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/webitel.ai.v1.Connection"
+        }
+      },
+      "description": "DisableConnectionResponse wraps the connection after disable."
+    },
+    "webitel.ai.v1.DisableProfileResponse": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/definitions/webitel.ai.v1.Profile"
+        }
+      },
+      "description": "DisableProfileResponse wraps the profile after disable."
+    },
+    "webitel.ai.v1.EnableConnectionResponse": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/webitel.ai.v1.Connection"
+        }
+      },
+      "description": "EnableConnectionResponse wraps the connection after enable."
+    },
+    "webitel.ai.v1.EnableProfileResponse": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/definitions/webitel.ai.v1.Profile"
+        }
+      },
+      "description": "EnableProfileResponse wraps the profile after enable."
+    },
+    "webitel.ai.v1.GcpServiceAccount": {
+      "type": "object",
+      "properties": {
+        "service_account_json": {
+          "type": "string",
+          "description": "Input only. Service account JSON; omitted in responses."
+        },
+        "service_account_set": {
+          "type": "boolean",
+          "description": "Output only. Whether a service account is stored.",
+          "readOnly": true
+        }
+      },
+      "description": "GcpServiceAccount is a Google Cloud service-account credential."
+    },
+    "webitel.ai.v1.GetConnectionResponse": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/webitel.ai.v1.Connection"
+        }
+      },
+      "description": "GetConnectionResponse wraps the connection."
+    },
+    "webitel.ai.v1.GetModelResponse": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "$ref": "#/definitions/webitel.ai.v1.Model"
+        }
+      },
+      "description": "GetModelResponse wraps the model."
+    },
+    "webitel.ai.v1.GetProfileResponse": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/definitions/webitel.ai.v1.Profile"
+        }
+      },
+      "description": "GetProfileResponse wraps the profile."
+    },
+    "webitel.ai.v1.ListConnectionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.ai.v1.Connection"
+          }
+        },
+        "next": {
+          "type": "boolean",
+          "description": "Whether a next page exists."
+        }
+      },
+      "description": "ListConnectionsResponse is a page of connections."
+    },
+    "webitel.ai.v1.ListModelsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.ai.v1.Model"
+          }
+        },
+        "next": {
+          "type": "boolean",
+          "description": "Whether a next page exists."
+        }
+      },
+      "description": "ListModelsResponse is a page of catalog models."
+    },
+    "webitel.ai.v1.ListProfilesResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.ai.v1.Profile"
+          }
+        },
+        "next": {
+          "type": "boolean",
+          "description": "Whether a next page exists."
+        }
+      },
+      "description": "ListProfilesResponse is a page of profiles."
+    },
+    "webitel.ai.v1.Model": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Output only. Unique identifier (UUID).",
+          "readOnly": true
+        },
+        "provider": {
+          "type": "string",
+          "description": "Provider name (openai, gemini, …)."
+        },
+        "tier": {
+          "$ref": "#/definitions/webitel.ai.v1.Tier",
+          "description": "Vendor API surface this model is available on."
+        },
+        "type": {
+          "$ref": "#/definitions/webitel.ai.v1.CapabilityType",
+          "description": "Capability class of the model."
+        },
+        "name": {
+          "type": "string",
+          "description": "Vendor model id (e.g. gpt-4o, gemini-2.0-flash)."
+        },
+        "class": {
+          "$ref": "#/definitions/webitel.ai.v1.ModelClass",
+          "description": "Pricing / capability class."
+        },
+        "unit_type": {
+          "$ref": "#/definitions/webitel.ai.v1.UnitType",
+          "description": "Primary billable unit for usage."
+        },
+        "capabilities": {
+          "type": "object",
+          "description": "Capability flags and metadata."
+        },
+        "source": {
+          "$ref": "#/definitions/webitel.ai.v1.ModelSource",
+          "description": "How this row was written."
+        }
+      },
+      "description": "Model is a global catalog entry for a vendor model."
+    },
+    "webitel.ai.v1.ModelClass": {
+      "type": "string",
+      "enum": [
+        "MODEL_CLASS_UNSPECIFIED",
+        "MODEL_CLASS_LITE",
+        "MODEL_CLASS_FLASH",
+        "MODEL_CLASS_PRO"
+      ],
+      "default": "MODEL_CLASS_UNSPECIFIED",
+      "description": "ModelClass is the pricing / capability tier of a catalog model."
+    },
+    "webitel.ai.v1.ModelSource": {
+      "type": "string",
+      "enum": [
+        "MODEL_SOURCE_UNSPECIFIED",
+        "MODEL_SOURCE_SEED",
+        "MODEL_SOURCE_HUB_SYNC",
+        "MODEL_SOURCE_MANUAL"
+      ],
+      "default": "MODEL_SOURCE_UNSPECIFIED",
+      "description": "ModelSource records how a catalog row was written.\n\n - MODEL_SOURCE_SEED: Bundled seed data.\n - MODEL_SOURCE_HUB_SYNC: Synced from an upstream hub catalog.\n - MODEL_SOURCE_MANUAL: Manually upserted by an operator."
+    },
+    "webitel.ai.v1.Profile": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Output only. Unique identifier (UUID).",
+          "readOnly": true
+        },
+        "domain_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Owning domain id.",
+          "readOnly": true
+        },
+        "connection": {
+          "$ref": "#/definitions/general.UUIDLookup",
+          "description": "Immutable. Bound connection."
+        },
+        "name": {
+          "type": "string",
+          "description": "Required. Human-readable name unique within the domain."
+        },
+        "type": {
+          "$ref": "#/definitions/webitel.ai.v1.CapabilityType",
+          "description": "Immutable. Capability class of the profile."
+        },
+        "model": {
+          "$ref": "#/definitions/general.UUIDLookup",
+          "description": "Required. Catalog model this profile uses."
+        },
+        "model_class": {
+          "$ref": "#/definitions/webitel.ai.v1.ModelClass",
+          "description": "Output only. Pricing class copied from the catalog model on save.",
+          "readOnly": true
+        },
+        "state": {
+          "$ref": "#/definitions/webitel.ai.v1.ProfileState",
+          "description": "Output only. Lifecycle state; changed via Enable/Disable/Archive.",
+          "readOnly": true
+        },
+        "default": {
+          "type": "boolean",
+          "description": "Whether this profile is the active default for its type in the domain.\nWhen set true, the service clears default on any other active profile of the same type."
+        },
+        "fallback_profile": {
+          "$ref": "#/definitions/general.UUIDLookup",
+          "description": "Optional one-hop fallback profile; empty when unset."
+        },
+        "params": {
+          "type": "object",
+          "description": "Provider-specific runtime params (free-form; schema may overlay)."
+        },
+        "limits": {
+          "$ref": "#/definitions/webitel.ai.v1.ProfileLimits",
+          "description": "Runtime limits enforced by the service."
+        },
+        "embedding_dimensions": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Embedding vector size; required when type is embedding, else 0."
+        },
+        "provider_options": {
+          "type": "object",
+          "description": "Provider-specific options blob."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Creation time, Unix ms.",
+          "readOnly": true
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Last update time, Unix ms.",
+          "readOnly": true
+        },
+        "created_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only. User who created the profile.",
+          "readOnly": true
+        },
+        "updated_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only. User who last updated the profile.",
+          "readOnly": true
+        }
+      },
+      "description": "Profile is an AI profile bound to a connection and model."
+    },
+    "webitel.ai.v1.ProfileLimits": {
+      "type": "object",
+      "properties": {
+        "max_session_minutes": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Maximum session length in minutes; 0 means unset / no cap."
+        },
+        "max_tokens_per_call": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Maximum tokens per call; 0 means unset / no cap."
+        },
+        "max_concurrent_sessions": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Maximum concurrent sessions; 0 means unset / no cap."
+        },
+        "daily_cap": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Daily usage cap in the model's unit_type; 0 means unset / no cap."
+        }
+      },
+      "description": "ProfileLimits are runtime caps enforced by the service for every profile."
+    },
+    "webitel.ai.v1.ProfileService.ArchiveProfileBody": {
+      "type": "object",
+      "description": "ArchiveProfileRequest soft-deletes a profile."
+    },
+    "webitel.ai.v1.ProfileService.DisableProfileBody": {
+      "type": "object",
+      "description": "DisableProfileRequest disables a profile."
+    },
+    "webitel.ai.v1.ProfileService.EnableProfileBody": {
+      "type": "object",
+      "description": "EnableProfileRequest enables a profile."
+    },
+    "webitel.ai.v1.ProfileState": {
+      "type": "string",
+      "enum": [
+        "PROFILE_STATE_UNSPECIFIED",
+        "PROFILE_STATE_ACTIVE",
+        "PROFILE_STATE_DISABLED",
+        "PROFILE_STATE_ARCHIVED"
+      ],
+      "default": "PROFILE_STATE_UNSPECIFIED",
+      "description": "ProfileState is the lifecycle state of a profile.\n\n - PROFILE_STATE_ACTIVE: Profile is selectable for Resolve and defaults.\n - PROFILE_STATE_DISABLED: Profile is kept but excluded from Resolve defaults.\n - PROFILE_STATE_ARCHIVED: Soft-deleted; not returned in default listings."
+    },
+    "webitel.ai.v1.Tier": {
+      "type": "string",
+      "enum": [
+        "TIER_UNSPECIFIED",
+        "TIER_CONSUMER",
+        "TIER_ENTERPRISE"
+      ],
+      "default": "TIER_UNSPECIFIED",
+      "description": "Tier is the vendor API surface (consumer vs enterprise).\nNot a telephony/chat channel.\n\n - TIER_CONSUMER: Consumer / public API surface.\n - TIER_ENTERPRISE: Enterprise / private API surface (Azure, Vertex, …)."
+    },
+    "webitel.ai.v1.UnitType": {
+      "type": "string",
+      "enum": [
+        "UNIT_TYPE_UNSPECIFIED",
+        "UNIT_TYPE_TOKENS",
+        "UNIT_TYPE_CHARACTERS",
+        "UNIT_TYPE_AUDIO_MS",
+        "UNIT_TYPE_PAIRS"
+      ],
+      "default": "UNIT_TYPE_UNSPECIFIED",
+      "description": "UnitType is the primary billable unit for usage of a model.\nSecondary usage metrics (chunks, session wall time, …) go to usage meta, not here."
+    },
+    "webitel.ai.v1.UpdateConnectionResponse": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/webitel.ai.v1.Connection"
+        }
+      },
+      "description": "UpdateConnectionResponse wraps the updated connection."
+    },
+    "webitel.ai.v1.UpdateProfileResponse": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/definitions/webitel.ai.v1.Profile"
+        }
+      },
+      "description": "UpdateProfileResponse wraps the updated profile."
+    }
+  }
+}
