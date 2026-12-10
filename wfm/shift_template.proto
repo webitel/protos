@@ -140,16 +140,17 @@ message DeleteShiftTemplateResponse {
   int64 id = 1;
 }
 
+// Minutes from midnight; an end before the start crosses midnight.
 message ShiftTemplateTime {
   option (buf.validate.message).cel = {
     id: "time",
-    message: "start time cannot be earlier than end time",
-    expression: "this.start < this.end"
+    message: "end time should differ from start time",
+    expression: "this.start != this.end"
   };
 
   int32 start = 1 [
     (buf.validate.field).int32.gte = 0,
-    (buf.validate.field).int32.lte = 1440
+    (buf.validate.field).int32.lt = 1440
   ];
 
   int32 end = 2 [
