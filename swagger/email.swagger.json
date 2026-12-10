@@ -536,6 +536,53 @@
         ]
       }
     },
+    "/v1/email/threads/{thread_id}/actions": {
+      "get": {
+        "summary": "Returns the recorded transitions of a visible conversation, oldest first.",
+        "operationId": "ListEmailThreadActions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.email.v1.ListEmailThreadActionsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "size",
+            "description": "Actions per page, 1 to 100; 0 is 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "cursor",
+            "description": "Opaque cursor from a previous page; empty for the first.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "EmailThreadService"
+        ]
+      }
+    },
     "/v1/email/threads/{thread_id}/contact": {
       "delete": {
         "summary": "Removes the contact of a conversation and keeps it that way: automatic\nresolution never writes over an unlinked conversation.",
@@ -1454,6 +1501,61 @@
       "default": "EMAIL_THREAD_ACCESS_UNSPECIFIED",
       "description": "EmailThreadAccess tells why the caller sees a conversation.\n\n - EMAIL_THREAD_ACCESS_CURRENT: The caller is the agent currently responsible for the conversation.\n - EMAIL_THREAD_ACCESS_HISTORY: The caller took the conversation into work earlier; read only."
     },
+    "webitel.email.v1.EmailThreadAction": {
+      "type": "object",
+      "properties": {
+        "projection_version": {
+          "type": "string",
+          "format": "int64",
+          "description": "Order of the action among the actions of the conversation."
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds."
+        },
+        "transition": {
+          "type": "string"
+        },
+        "attempt_state": {
+          "type": "string",
+          "description": "Empty for a reopening without an attempt."
+        },
+        "result": {
+          "type": "string",
+          "description": "Set when the attempt left: processed, processing_timeout or transfer."
+        },
+        "source": {
+          "type": "string",
+          "description": "engine, flow or system."
+        },
+        "actor": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "The operator who sent the command; empty for flow and system."
+        },
+        "agent": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "The user of the agent of the attempt after the action."
+        },
+        "queue_id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "transfer_to_queue_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Set only for a transfer, one of the two."
+        },
+        "transfer_to_user": {
+          "$ref": "#/definitions/general.Lookup"
+        },
+        "comment": {
+          "type": "string",
+          "description": "Plain text: the reason of a return or the comment of a transfer."
+        }
+      },
+      "description": "EmailThreadAction is one transition of the conversation in call_center."
+    },
     "webitel.email.v1.EmailThreadAssignment": {
       "type": "string",
       "enum": [
@@ -1572,6 +1674,25 @@
         }
       },
       "description": "Page of email profiles."
+    },
+    "webitel.email.v1.ListEmailThreadActionsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.email.v1.EmailThreadAction"
+          }
+        },
+        "next": {
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "type": "string"
+        }
+      },
+      "description": "Page of actions."
     },
     "webitel.email.v1.ListEmailThreadMessagesResponse": {
       "type": "object",
