@@ -15,7 +15,7 @@ service Message {
   // We use the shared Request/Response types directly to avoid duplication.
   rpc SendText(SendTextRequest) returns (SendTextResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/text"
+      post: "/im/v1/messages/text"
       body: "*"
     };
   }
@@ -23,7 +23,7 @@ service Message {
   // SendDocument delivers a document message.
   rpc SendDocument(SendDocumentRequest) returns (SendDocumentResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/document"
+      post: "/im/v1/messages/document"
       body: "*"
     };
   }
@@ -33,9 +33,9 @@ service Message {
   // the read horizon only moves forward.
   rpc Read(ReadMessageRequest) returns (ReadMessageResponse) {
     option (google.api.http) = {
-      post: "/v1/threads/{thread_id}/read"
+      post: "/im/v1/threads/{thread_id}/read"
       body: "*"
-      additional_bindings {post: "/v1/messages/{id}/read"}
+      additional_bindings {post: "/im/v1/messages/{id}/read"}
     };
   }
 
@@ -43,7 +43,7 @@ service Message {
   // Supports idempotency via send_id.
   rpc SendInteractive(SendInteractiveMessageRequest) returns (SendMessageResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/interactive"
+      post: "/im/v1/messages/interactive"
       body: "*"
     };
   }
@@ -52,7 +52,7 @@ service Message {
   // Should be called by client when user interacts with UI.
   rpc SendInteractiveCallback(InteractiveCallbackRequest) returns (InteractiveCallbackResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/interactive/{in_reply_to}/callback"
+      post: "/im/v1/messages/interactive/{in_reply_to}/callback"
       body: "*"
     };
   }
@@ -60,7 +60,7 @@ service Message {
   // Sends a geographic location message.
   rpc SendLocation(SendLocationRequest) returns (SendMessageResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/location"
+      post: "/im/v1/messages/location"
       body: "*"
     };
   }
@@ -68,7 +68,7 @@ service Message {
   // Sends a contact card.
   rpc SendContact(SendContactRequest) returns (SendMessageResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/contact"
+      post: "/im/v1/messages/contact"
       body: "*"
     };
   }
@@ -83,7 +83,7 @@ service Message {
   // Edits an existing message by ID. Only the sender or authorized users can edit messages.
   rpc EditMessage(EditMessageRequest) returns (EditMessageResponse) {
     option (google.api.http) = {
-      patch: "/v1/messages/{id}"
+      patch: "/im/v1/messages/{id}"
       body: "*"
     };
   }
@@ -92,7 +92,7 @@ service Message {
   // Best-effort: the response reports which ids were deleted and which skipped.
   rpc DeleteMessages(DeleteMessagesRequest) returns (DeleteMessagesResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/delete"
+      post: "/im/v1/messages/delete"
       body: "*"
     };
   }
@@ -102,7 +102,7 @@ service Message {
   // Best-effort: the response reports which sources were skipped.
   rpc ForwardMessages(ForwardMessagesRequest) returns (ForwardMessagesResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/forward"
+      post: "/im/v1/messages/forward"
       body: "*"
     };
   }
@@ -110,7 +110,7 @@ service Message {
   // Sets or clears the caller's emoji reaction on a single message.
   rpc SetReaction(SetReactionRequest) returns (SetReactionResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/{message_id}/reaction"
+      post: "/im/v1/messages/{message_id}/reaction"
       body: "*"
     };
   }
@@ -120,7 +120,7 @@ service Message {
   // typing member is the authenticated caller, resolved from the token.
   rpc SendTyping(SendTypingRequest) returns (SendTypingResponse) {
     option (google.api.http) = {
-      post: "/v1/threads/{thread_id}/typing"
+      post: "/im/v1/threads/{thread_id}/typing"
       body: "*"
     };
   }
@@ -129,7 +129,7 @@ service Message {
   // never delivered to the client and never forwarded to an external messenger.
   rpc SendInternalNote(SendInternalNoteRequest) returns (SendMessageResponse) {
     option (google.api.http) = {
-      post: "/v1/messages/internal"
+      post: "/im/v1/messages/internal"
       body: "*"
     };
   }
@@ -282,6 +282,11 @@ message SendTextRequest {
   optional ForwardOriginInput forward_origin = 23;
 
   map<string, string> variables = 24;
+
+  // Id of a message of the caller that failed to reach a recipient, when this
+  // send is its retry. The failed message is removed from the history in the
+  // same transaction and announced deleted with replaced_by = the new id.
+  optional string retry_of = 25 [(buf.validate.field).string.uuid = true];
 }
 
 // Represents a response to send a text message.
@@ -322,6 +327,11 @@ message SendDocumentRequest {
   // it; ignored on every later message. Providers fill it from the channel's
   // first-message payload so a flow schema can route on the caller's own data.
   map<string, string> variables = 24;
+
+  // Id of a message of the caller that failed to reach a recipient, when this
+  // send is its retry. The failed message is removed from the history in the
+  // same transaction and announced deleted with replaced_by = the new id.
+  optional string retry_of = 25 [(buf.validate.field).string.uuid = true];
 }
 
 // Represents a response to send message with document.
@@ -351,8 +361,8 @@ message SendMessageResponse {
 
 // SendLocationRequest sends a geographic location message.
 message SendLocationRequest {
-  // Recipient of the message.
-  Peer to = 1 [(buf.validate.field).required = true];
+  // Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used.
+  Peer to = 1;
 
   // Latitude in degrees. Must be between -90 and +90.
   double latitude = 2 [(buf.validate.field).double = {
@@ -390,12 +400,17 @@ message SendLocationRequest {
 
   // ID of the message this is a reply to, as reported by the external channel.
   string reply_to_external_id = 12;
+
+  // Id of a message of the caller that failed to reach a recipient, when this
+  // send is its retry. The failed message is removed from the history in the
+  // same transaction and announced deleted with replaced_by = the new id.
+  optional string retry_of = 13 [(buf.validate.field).string.uuid = true];
 }
 
 // SendContactRequest sends contact information.
 message SendContactRequest {
-  // Recipient of the message.
-  Peer to = 1 [(buf.validate.field).required = true];
+  // Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used.
+  Peer to = 1;
 
   // Full name of the contact.
   optional string name = 2;
@@ -427,12 +442,17 @@ message SendContactRequest {
 
   // ID of the message this is a reply to, as reported by the external channel.
   string reply_to_external_id = 11;
+
+  // Id of a message of the caller that failed to reach a recipient, when this
+  // send is its retry. The failed message is removed from the history in the
+  // same transaction and announced deleted with replaced_by = the new id.
+  optional string retry_of = 12 [(buf.validate.field).string.uuid = true];
 }
 
 // SendInteractiveMessageRequest sends a structured interactive message.
 message SendInteractiveMessageRequest {
-  // Recipient of the message.
-  Peer to = 1 [(buf.validate.field).required = true];
+  // Recipient of the message. OPTIONAL: when empty, the Application's default contact (allow_contacts) is used.
+  Peer to = 1;
 
   // Optional idempotency key for deduplication.
   optional string send_id = 3;

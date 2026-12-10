@@ -4,6 +4,7 @@ package webitel.im.service.thread.v1;
 
 import "buf/validate/validate.proto";
 import "google/protobuf/struct.proto";
+import "service/thread/v1/contact_identification.proto";
 import "service/thread/v1/message_history_service.proto";
 import "service/thread/v1/peer.proto";
 import "service/thread/v1/shared.proto";
@@ -26,6 +27,10 @@ service ThreadManagement {
   // have unread messages and the total number of unread messages across all
   // chats. Counts are individual to the participant's own read state.
   rpc GetUnreadSummary(GetUnreadSummaryRequest) returns (GetUnreadSummaryResponse);
+
+  // Returns a participant's chat counters: every active chat, the active chats
+  // outside Snoozed, and the snoozed chats, each with its unread chat count.
+  rpc GetCounters(GetCountersRequest) returns (GetCountersResponse);
 
   // Creates a new group thread.
   // The creator becomes the owner of the thread.
@@ -55,6 +60,9 @@ service ThreadManagement {
 
   // Takes the conversation from the thread's bot back to the operator.
   rpc TakeOverFromBot(TakeOverFromBotRequest) returns (TakeOverFromBotResponse);
+
+  // Sets (or clears) the CRM contact an operator selected for the thread.
+  rpc SetCrmContact(SetCrmContactRequest) returns (SetCrmContactResponse);
 
   rpc SetVariables(SetVariablesRequest) returns (ThreadVariables);
 
@@ -108,6 +116,16 @@ enum ThreadKind {
 
   // Channel-style thread (broadcast or topic based communication).
   CHANNEL = 3;
+}
+
+// ThreadSource is the gate a thread arrived through.
+message ThreadSource {
+  // Gate id = thread_dialog.via of the external member.
+  string id = 1;
+  // Gate display name.
+  string name = 2;
+  // Provider type, e.g. facebook | whatsapp | telegram_bot.
+  string type = 3;
 }
 
 // Thread represents a thread (aka chat or conversation) entity.
@@ -169,6 +187,20 @@ message Thread {
 
   // The caller's GetUpdates cursor as of this read (set by Get; Search carries it on the response).
   string updates_cursor = 20;
+
+  // Webitel CRM contact selected by an operator for this thread.
+  // Empty if no CRM contact has been selected.
+  string crm_contact_id = 21;
+
+  // Source gate of the thread (external member's via). Unset when unknown.
+  ThreadSource source = 22;
+
+  // Queue through which the requesting participant (self_id) received the thread. Search only.
+  ThreadQueue queue = 23;
+
+  // Thread identifier. Set by SearchLeft only, where id is the member's
+  // membership-period (thread_dialog) id and thread_id is the thread itself. Empty elsewhere: use id.
+  string thread_id = 24;
 }
 
 //#endregion
@@ -236,7 +268,7 @@ message ThreadSearchRequest {
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
 
-  // Page number (1-based).
+  // Page number (1-based). Ignored when cursor is set.
   int32 page = 11 [
     (buf.validate.field).int32.gte = 1,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
@@ -254,6 +286,43 @@ message ThreadSearchRequest {
   // Restrict results to threads where the caller (self_id) has at least one unread message.
   // Ignored when false.
   bool unread = 14;
+
+  // Exclude threads the caller (self_id) has tagged with any of these tags.
+  // Ignored when empty.
+  repeated string exclude_tags = 15;
+
+  // Set by im-gateway-service for callers granted the Webitel "im_read_all"
+  // permission: results are not limited to threads the caller (self_id) is a
+  // member of, domain_ids is required.
+  optional bool system_call = 16;
+
+  // Keyset pagination: next_cursor of the previous response. Unset starts from
+  // the first page. Must come from a search with the same sort.
+  ThreadSearchCursorRequest cursor = 17;
+}
+
+// ThreadSearchCursorRequest marks where the previous thread search page stopped.
+message ThreadSearchCursorRequest {
+  // Unique identifier of the last thread of the previous page.
+  string id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Sort value of that thread as returned in next_cursor. Unset when the
+  // thread had no value for the sort field (e.g. no queue).
+  optional string value = 2 [(buf.validate.field).string.max_len = 1024];
+}
+
+// ThreadSearchCursorResponse marks where a thread search page stopped: the last
+// returned thread and its sort value at the time the page was read.
+message ThreadSearchCursorResponse {
+  // Unique identifier of the last returned thread.
+  string id = 1;
+
+  // Sort value of the last returned thread as text. Unset when the thread has
+  // no value for the sort field (e.g. no queue).
+  optional string value = 2;
 }
 
 // ContactIdentity addresses a contact by its external identity (issuer + subject)
@@ -301,6 +370,9 @@ message SearchThreadResponse {
 
   // The caller's GetUpdates cursor as of this read: every later change comes from GetUpdates(updates_cursor).
   string updates_cursor = 3;
+
+  // Pass as cursor to get the next page. Unset when next is false.
+  ThreadSearchCursorResponse next_cursor = 4;
 }
 
 // GetUnreadSummaryRequest asks for the unread totals of a single participant.
@@ -322,6 +394,45 @@ message GetUnreadSummaryResponse {
 
   // Total number of unread messages across all chats.
   int64 unread_messages = 2;
+}
+
+// GetCountersRequest asks for the chat counters of a single participant.
+message GetCountersRequest {
+  // Contact id of the participant whose counters are requested.
+  string self_id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Domain identifier the participant belongs to.
+  int32 domain_id = 2 [(buf.validate.field).int32.gt = 0];
+
+  // Count only threads of these kinds. Empty counts every kind.
+  repeated ThreadKind kinds = 3 [(buf.validate.field).repeated.items.enum = {
+    defined_only: true
+    not_in: 0
+  }];
+}
+
+// ThreadCounters is the size of one chat folder.
+message ThreadCounters {
+  // Number of chats in the folder.
+  int32 total = 1;
+
+  // Number of chats in the folder with at least one unread message.
+  int32 unread_chats = 2;
+}
+
+// GetCountersResponse carries the participant's counters per chat folder.
+message GetCountersResponse {
+  // Every chat the participant is an active member of: active plus snoozed.
+  ThreadCounters all = 1;
+
+  // Chats the participant has not snoozed.
+  ThreadCounters active = 2;
+
+  // Chats the participant has snoozed.
+  ThreadCounters snoozed = 3;
 }
 
 message SearchLeftRequest {
@@ -371,6 +482,16 @@ message SearchLeftRequest {
   // Restrict results to threads the member has tagged with every one of these tags (AND semantics).
   // Ignored when empty.
   repeated string tags = 8;
+
+  // Filter by thread IDs (the real thread id, see Thread.thread_id).
+  repeated string ids = 9 [(buf.validate.field).repeated.items.string.uuid = true];
+
+  // Case-insensitive substring match against the thread name as the member saw it:
+  // the member's own direct title for direct threads, the subject otherwise.
+  string q = 10 [(buf.validate.field).string = {
+    min_len: 0
+    max_len: 256
+  }];
 }
 
 message SearchLeftResponse {
@@ -436,6 +557,9 @@ message AddMemberRequest {
   // membership/permission checks are skipped, yet initiator_contact_id is still
   // recorded as the message sender. Decouples "who acted" from "enforce permissions".
   optional bool system_call = 7;
+
+  // Optional call_center queue through which the new member receives the thread.
+  ThreadQueue queue = 8;
 }
 
 message AddMemberResponse {
@@ -486,6 +610,9 @@ message TransferRequest {
   // When transferring to a bot, controls whether it automatically leaves after its schema completes.
   // Defaults to true if not set.
   optional bool auto_leave = 6;
+
+  // Optional call_center queue through which the target receives the thread. Empty -> no queue.
+  ThreadQueue queue = 7;
 }
 
 message TransferResponse {
@@ -509,6 +636,17 @@ message CompleteBotControlRequest {
   // Fencing token received in bot.control.granted.v1.
   // Must match the current control_epoch; stale or duplicate requests are rejected.
   int64 control_epoch = 4;
+
+  // Conversation of the completing run, as returned by BeginConversation.
+  // Only this conversation is closed, so a late completion never closes a
+  // conversation opened after it. Empty: the current open one.
+  string conversation_id = 5 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  // The schema finished with an error: the conversation closes with FLOW_ERR instead of FLOW_END.
+  bool failed = 6;
 }
 
 message CompleteBotControlResponse {}
@@ -547,12 +685,60 @@ message TakeOverFromBotRequest {
 
 message TakeOverFromBotResponse {}
 
+message SetCrmContactRequest {
+  string thread_id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  // Operator's contact.
+  string initiator_contact_id = 2 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).required = true
+  ];
+
+  int32 domain_id = 3 [(buf.validate.field).int32.gt = 0];
+
+  // Webitel CRM contact id (int64). Empty string clears the selection.
+  string crm_contact_id = 4 [
+    (buf.validate.field).string.pattern = "^[0-9]*$",
+    (buf.validate.field).string.max_len = 19
+  ];
+
+  // How the operator chose the contact. UNSPECIFIED means SELECTED; AUTO is
+  // reserved for identification and rejected here.
+  CrmContactSource source = 5 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [1]
+  }];
+
+  // Also link the thread's IM contact to the chosen CRM contact (enrichment),
+  // unless another CRM contact already holds it; a link is never moved. The
+  // gateway sets it only when the caller may write the chosen contact.
+  bool link_im_contact = 6;
+}
+
+message SetCrmContactResponse {
+  string crm_contact_id = 1;
+}
+
 // #region Thread Variables
+
+// VariableScope is the level a variable lives on.
+enum VariableScope {
+  // Conversation when the thread has one open, otherwise thread.
+  VARIABLE_SCOPE_UNSPECIFIED = 0;
+  // Belongs to a single conversation; a new conversation starts without it.
+  VARIABLE_SCOPE_CONVERSATION = 1;
+  // Belongs to the thread and is visible in every conversation.
+  VARIABLE_SCOPE_THREAD = 2;
+}
 
 message VariableEntry {
   google.protobuf.Value value = 1;
   string set_by = 2;
   int64 set_at = 3;
+  VariableScope scope = 4;
 }
 
 message VariableEntryRequest {
@@ -560,15 +746,23 @@ message VariableEntryRequest {
   google.protobuf.Value value = 2;
 }
 
+// ThreadVariables are the thread's own variables merged with the variables of
+// one conversation; a conversation variable wins over a thread one with the same key.
 message ThreadVariables {
   string thread_id = 1;
   map<string, VariableEntry> variables = 2;
+  // Conversation whose variables are merged in: the requested one, otherwise
+  // the open one. Empty when none is open and none was requested.
+  string conversation_id = 3;
 }
 
 message SetVariablesRequest {
   string thread_id = 1 [(buf.validate.field).string.uuid = true];
   repeated VariableEntryRequest variables = 2;
   string member_id = 3 [(buf.validate.field).string.uuid = true];
+  // Where the variables are written. The conversation is always the current
+  // open one, resolved by im-thread.
+  VariableScope scope = 4 [(buf.validate.field).enum.defined_only = true];
 }
 
 message SearchVariablesResponse {
@@ -609,6 +803,11 @@ message LocateVariablesRequest {
     (buf.validate.field).int32.gt = 0,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
+  // Conversation whose variables are merged in instead of the open one.
+  string conversation_id = 4 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
 }
 
 message FlushVariablesRequest {
@@ -617,6 +816,9 @@ message FlushVariablesRequest {
   string member_id = 2 [(buf.validate.field).string.uuid = true];
 
   repeated string keys = 3;
+
+  // Level to remove the keys from; the conversation is the current open one.
+  VariableScope scope = 4 [(buf.validate.field).enum.defined_only = true];
 }
 
 // #endregion

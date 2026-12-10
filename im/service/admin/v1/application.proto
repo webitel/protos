@@ -5,10 +5,13 @@ package webitel.im.service.admin.v1;
 import "service/admin/v1/account.proto";
 import "service/admin/v1/application_idp.proto";
 import "service/admin/v1/application_auth.proto";
+import "service/admin/v1/application_voip.proto";
 import "service/admin/v1/application_push.proto";
 import "service/admin/v1/application_limit.proto";
 // import "webitel/messaging/v1/media.proto";
 
+import "buf/validate/validate.proto";
+import "google/protobuf/duration.proto";
 import "google/rpc/status.proto";
 
 option go_package = "github.com/webitel/im-account-service/proto/gen/im/service/admin/v1;adminpb";
@@ -23,10 +26,10 @@ message Application {
 
   // // API Version, e.g: "v1"
   // string api = 3;
-  
+
   // // OPTIONAL. Icon image that references a logo for the Application.
   // webitel.im.internal.v1.Image logo = 3;
-  
+
   // Application name to be presented to the End-User
   string name = 4;
   // OPTIONAL. Short description
@@ -58,6 +61,32 @@ message Application {
   //  - set, with a non-empty `types` list  : only the listed SystemMessage.type values are delivered.
   optional SystemMessageAllowList allow_system_messages = 11;
 
+  // Kind of client the Application serves (portal or embeddable widget).
+  // Unspecified is treated as APP_TYPE_PORTAL.
+  AppType type = 12;
+
+  // OPTIONAL. Recipient policy for Contacts (End-Users) that are signed-in
+  // VIA this Application: which contacts they may write to, and the default
+  // recipient. Presence matters:
+  //  - unset (nil)                        : no restriction (default, current behavior).
+  //  - set, with an empty `rules` list    : end-users may not start dialogs with anyone.
+  //  - set, with a non-empty `rules` list : only the listed contacts are allowed recipients.
+  // The rule marked `default` (at most one) is the recipient substituted when a
+  // send request has no `to`.
+  optional ContactAllowList allow_contacts = 13;
+
+  // OPTIONAL. Google reCAPTCHA v3 verification of End-User login (Token)
+  // VIA this Application. Unset or `enabled = false`: no captcha required.
+  optional AppCaptcha captcha = 14;
+}
+
+// AppType is the kind of client an Application serves.
+enum AppType {
+  APP_TYPE_UNSPECIFIED = 0;
+  // Customer portal (web / mobile application).
+  APP_TYPE_PORTAL = 1;
+  // Embeddable website chat widget.
+  APP_TYPE_WIDGET = 2;
 }
 
 // SystemMessageAllowList is the per-Application policy for which chat "system"
@@ -72,6 +101,58 @@ message SystemMessageAllowList {
   // Allowed SystemMessage.type value(s). Empty means no system message type
   // is allowed (i.e. all system messages are suppressed for this Application).
   repeated string types = 1;
+}
+
+// ContactAllowList is the per-Application recipient policy for Contacts
+// (End-Users) signed in via that Application. Wrapped in its own message so
+// presence can distinguish "not configured" (field unset: no restriction)
+// from "configured to allow nobody" (field set, `rules` empty).
+message ContactAllowList {
+  option (buf.validate.message).cel = {
+    id: "contact_allow_list.single_default"
+    message: "at most one rule may be marked as default"
+    expression: "this.rules.filter(r, r.default).size() <= 1"
+  };
+  option (buf.validate.message).cel = {
+    id: "contact_allow_list.unique_contact_id"
+    message: "contact_id values must be unique"
+    expression: "this.rules.map(r, r.contact_id).unique()"
+  };
+
+  // Allowed recipient rule(s). Empty means no recipient is allowed.
+  repeated ContactAllowRule rules = 1;
+}
+
+// ContactAllowRule allows End-Users to write to a single Contact.
+message ContactAllowRule {
+  // REQUIRED. Contact (internal) id, UUID.
+  string contact_id = 1 [(buf.validate.field).string.uuid = true];
+
+  // Recipient used when a send request has no `to`. At most one rule per
+  // list may set this.
+  bool default = 2;
+}
+
+// AppCaptcha is the per-Application Google reCAPTCHA v3 configuration
+// checked on End-User login (Account/Token, header `X-Webitel-Captcha`).
+message AppCaptcha {
+  // Whether captcha verification is required.
+  bool enabled = 1;
+
+  // reCAPTCHA secret key. Required when enabled. Never returned by SearchApps.
+  string secret = 2;
+
+  // Minimum accepted score, 0.0..1.0. Unset (0) means default 0.5.
+  float min_score = 3;
+
+  // Expected action name. Empty: not checked.
+  string action = 4;
+
+  // Accepted hostname(s) of the site where the token was issued. Empty: not checked.
+  repeated string hostnames = 5;
+
+  // How long a successful verification stays valid for the session. Unset/0: no limit.
+  google.protobuf.Duration max_age = 6;
 }
 
 // Application Service Configuration
@@ -90,6 +171,10 @@ message AppService {
 
   // API Rate-Limit(s) restrictions
   LimitService rate_limits = 4;
+
+  // OPTIONAL. VoIP / SIP calls configuration.
+  // Overrides the service base settings ; unset - base settings are used.
+  VoipService voip = 5;
 
 }
 
