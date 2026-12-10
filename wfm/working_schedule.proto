@@ -77,10 +77,10 @@ service WorkingScheduleService {
     };
   }
 
-  // Removes an agent with their shifts in this schedule; absences stay.
-  rpc UpdateWorkingScheduleRemoveAgent(UpdateWorkingScheduleRemoveAgentRequest) returns (UpdateWorkingScheduleRemoveAgentResponse) {
+  // Removes agents with their shifts in this schedule; absences stay.
+  rpc UpdateWorkingScheduleRemoveAgents(UpdateWorkingScheduleRemoveAgentsRequest) returns (UpdateWorkingScheduleRemoveAgentsResponse) {
     option (option.access) = ACTION_UPDATE;
-    option (google.api.http) = {delete: "/wfm/lookups/working_schedules/{id}/agents/{agent_id}"};
+    option (google.api.http) = {delete: "/wfm/lookups/working_schedules/{id}/agents"};
   }
 
   // Moves the schedule to another state, in any order but out of archived, with the etag from
@@ -120,8 +120,10 @@ service WorkingScheduleService {
     };
   }
 
-  // Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule
-  // refuses with storage.working_schedule.active until its state changes.
+  // Deletes a draft schedule with its shifts, pauses and skills; absences stay.
+  //
+  // Refusals: storage.working_schedule.active - an active or pending schedule, until its state
+  // changes; storage.working_schedule.archived - an archived schedule is read only.
   rpc DeleteWorkingSchedule(DeleteWorkingScheduleRequest) returns (DeleteWorkingScheduleResponse) {
     option (option.access) = ACTION_DELETE;
     option (google.api.http) = {delete: "/wfm/lookups/working_schedules/{id}"};
@@ -265,6 +267,13 @@ message SearchWorkingScheduleRequest {
       }
     }
   }];
+
+  // Filters combine with each other and with q.
+  repeated int64 team_id = 6;
+  repeated WorkingScheduleState state = 7 [(buf.validate.field).repeated.items.enum = {
+    defined_only: true,
+    not_in: [0]
+  }];
 }
 
 message SearchWorkingScheduleResponse {
@@ -290,21 +299,21 @@ message UpdateWorkingScheduleAddAgentsResponse {
   repeated LookupEntity agents = 1;
 }
 
-message UpdateWorkingScheduleRemoveAgentRequest {
+message UpdateWorkingScheduleRemoveAgentsRequest {
   int64 id = 1 [
     (buf.validate.field).required = true,
     (buf.validate.field).int64.gt = 0
   ];
 
-  int64 agent_id = 2 [
-    (buf.validate.field).required = true,
-    (buf.validate.field).int64.gt = 0
-  ];
+  repeated int64 agent_id = 2 [(buf.validate.field).repeated = {
+    min_items: 1,
+    max_items: 200,
+    unique: true,
+    items: {int64: {gt: 0}}
+  }];
 }
 
-message UpdateWorkingScheduleRemoveAgentResponse {
-  int64 id = 1;
-}
+message UpdateWorkingScheduleRemoveAgentsResponse {}
 
 message UpdateWorkingScheduleStateRequest {
   int64 id = 1 [(buf.validate.field).int64.gt = 0];
