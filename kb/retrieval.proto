@@ -4,13 +4,14 @@ package webitel.kb;
 
 option go_package = "github.com/webitel/webitel-kb/api/kb;kb";
 
+import "buf/validate/validate.proto";
 import "common.proto";
 import "google/api/annotations.proto";
 import "protoc-gen-openapiv2/options/annotations.proto";
 import "proto/webitel/option.proto";
 
 // Retrieval serves read-only search and lookup over the knowledge base for
-// operators (search/resolve/suggest) and bots (semantic_search/menu).
+// agents (search/resolve/suggest) and bots (semantic_search/menu).
 // All endpoints return an empty list with HTTP 200 on no match, never an error.
 service Retrieval {
   option (option.objclass) = "kb_articles";
@@ -42,7 +43,7 @@ service Retrieval {
     option (option.access) = ACTION_READ;
   }
 
-  // Suggest runs hybrid retrieval with cross-encoder rerank for operator assist.
+  // Suggest runs hybrid retrieval with cross-encoder rerank for agent assist.
   rpc Suggest(SuggestRequest) returns (SuggestResponse) {
     option (google.api.http) = {
       post: "/v1/kb/articles/suggest",
@@ -80,11 +81,13 @@ message SearchRequest {
   // Optional tag filter.
   repeated string tags = 3;
   // How to combine the tag filter; unspecified means any.
-  TagMatch tag_match = 4;
+  TagMatch tag_match = 4 [(buf.validate.field).enum.defined_only = true];
   // Page size.
   int32 size = 5;
   // Page number (1-based).
   int32 page = 6;
+  // Agent team; its binding limits the spaces searched.
+  int64 team_id = 7 [(buf.validate.field).int64.gte = 0];
 }
 
 // SearchResponse is a page of article summaries.
@@ -97,10 +100,12 @@ message SearchResponse {
 
 // ResolveRequest selects articles by id within the given spaces.
 message ResolveRequest {
-  // Article ids to resolve.
-  repeated int64 ids = 1;
+  // Article ids to resolve, at most 5000.
+  repeated int64 ids = 1 [(buf.validate.field).repeated.max_items = 5000];
   // Spaces the ids are expected in (RBAC scope).
   repeated int64 space_ids = 2;
+  // Agent team; articles outside its binding are left out.
+  int64 team_id = 3 [(buf.validate.field).int64.gte = 0];
 }
 
 // ResolveResponse returns the resolved article summaries.
@@ -111,6 +116,12 @@ message ResolveResponse {
 
 // SemanticSearchRequest parameters for hybrid retrieval.
 message SemanticSearchRequest {
+  option (buf.validate.message).cel = {
+    id: "kb.retrieval.space_required"
+    message: "at least one space is required"
+    expression: "this.query.trim() == '' || size(this.space_ids) > 0"
+  };
+
   // Natural-language query (e.g. STT transcript).
   string query = 1;
   // Spaces to search within (bot service scope).
@@ -122,7 +133,7 @@ message SemanticSearchRequest {
   // Optional tag filter.
   repeated string tags = 5;
   // How to combine the tag filter; unspecified means any.
-  TagMatch tag_match = 6;
+  TagMatch tag_match = 6 [(buf.validate.field).enum.defined_only = true];
 }
 
 // SemanticSearchResponse returns ranked chunks and optional citations.
@@ -133,13 +144,19 @@ message SemanticSearchResponse {
   repeated Citation citations = 2;
 }
 
-// SuggestRequest parameters for operator assist.
+// SuggestRequest parameters for agent assist.
 message SuggestRequest {
+  option (buf.validate.message).cel = {
+    id: "kb.retrieval.space_required"
+    message: "a team or at least one space is required"
+    expression: "this.customer_message.trim() == '' || size(this.space_ids) > 0 || this.team_id > 0"
+  };
+
   // Latest customer message used as the query.
   string customer_message = 1;
   // Spaces to search within.
   repeated int64 space_ids = 2;
-  // Operator team id (team binding scope).
+  // Agent team id (team binding scope).
   int64 team_id = 3;
   // When true return chunks instead of article summaries.
   bool return_chunks = 4;
@@ -156,11 +173,13 @@ message SuggestResponse {
 // MenuRequest parameters for bot menus.
 message MenuRequest {
   // Space to read from.
-  int64 space_id = 1;
+  int64 space_id = 1 [(buf.validate.field).int64.gt = 0];
   // Parent article id; 0 for top level.
   int64 parent_id = 2;
   // Maximum hierarchy depth to return.
   int32 depth_limit = 3;
+  // Maximum number of items, at most 100; 0 returns up to 100.
+  int32 size = 4 [(buf.validate.field).int32.gte = 0];
 }
 
 // MenuResponse returns child articles for menu rendering.
