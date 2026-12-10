@@ -8,6 +8,7 @@ import "api/gateway/v1/thread_member.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
 
 option go_package = "github.com/webitel/im-gateway-service/gen/api/gateway/v1;gateway";
 
@@ -17,8 +18,21 @@ service Updates {
   // diff per thread the client applies on top of its UI.
   rpc GetUpdates(GetUpdatesRequest) returns (GetUpdatesResponse) {
     option (google.api.http) = {
-      post: "/v1/updates"
+      post: "/im/v1/updates"
       body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Every new or changed message carries its conversation_id, the same as in the history.\n\nExample request:\n\n```\nPOST /im/v1/updates\n\n{\"cursor\":\"Ab3kZ2xvYmFsOjE3NjUxOTU1MTIwMDA\"}\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Changes per thread since cursor."
+          examples: {
+            key: "application/json"
+            value: "{\"cursor\":\"Ab3kZ2xvYmFsOjE3NjUxOTU2MDAwMDA\",\"threads\":[{\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"unread_count\":\"1\",\"messages\":[{\"id\":\"0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Your order 48213 has been shipped.\",\"created_at\":\"1765195512000\",\"seq\":\"412\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"}]}]}"
+          }
+        }
+      }
     };
   }
 }
@@ -52,7 +66,8 @@ message ThreadUpdates {
 
   int64 unread_count = 4;
 
-  // The thread itself, set when it is new to the caller (created or joined since cursor).
+  // The thread itself, set when it is new to the caller (created or joined since cursor)
+  // or when its attributes changed since cursor (e.g. crm_contact_id); replace the cached thread.
   // Same model as the thread list, except last_msg and updates_cursor are never set here.
   Thread dialog = 5;
 
@@ -76,6 +91,19 @@ message ThreadUpdates {
 
   // Messages deleted since cursor, with when and who deleted them; drop them by id.
   repeated DeletedMessage deleted_messages = 12;
+
+  // The caller's current tags on the thread, set only when they changed since cursor; replace the
+  // cached ones. Absent means unchanged, empty items means every tag was removed.
+  ThreadTags tags = 13;
+
+  // The thread's CRM contact candidates changed since cursor: re-read them
+  // (GET /im/v1/threads/{thread_id}/contact_candidates).
+  bool contact_candidates_changed = 14;
+}
+
+// ThreadTags is the caller's own tags on a thread.
+message ThreadTags {
+  repeated string items = 1;
 }
 
 
@@ -88,6 +116,10 @@ message DeletedMessage {
 
   // Member who deleted the message, in the same shape as a message's sender.
   ThreadMember deleted_by = 3;
+
+  // Id of the message that replaced this one when it was a failed send the
+  // sender retried. Set: drop the bubble without a "deleted" placeholder.
+  string replaced_by = 4;
 }
 
 // UpdatedMessage is what a client needs to render or re-render a message bubble.
@@ -113,6 +145,10 @@ message UpdatedMessage {
   // Members the message could not be delivered to, with the provider's reason.
   // Empty when it reached everyone.
   repeated DeliveryFailure failures = 18;
+  // The button press on an interactive message; unset until a button is pressed.
+  InteractiveCallback reacted_metadata = 19;
+  // Conversation the message belongs to; same as HistoryMessage.conversation_id.
+  string conversation_id = 20;
 }
 
 message ThreadMemberChange {
