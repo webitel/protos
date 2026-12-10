@@ -1,0 +1,264 @@
+syntax = "proto3";
+
+package webitel.ai.v1;
+
+option go_package = "github.com/webitel/webitel-ai-hub/api/ai/v1;aiv1";
+
+import "buf/validate/validate.proto";
+import "general.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "v1/common.proto";
+import "v1/model.proto";
+
+// ProfileState is the lifecycle state of a profile.
+enum ProfileState {
+  PROFILE_STATE_UNSPECIFIED = 0;
+  // Profile is selectable for Resolve and defaults.
+  PROFILE_STATE_ACTIVE = 1;
+  // Profile is kept but excluded from Resolve defaults.
+  PROFILE_STATE_DISABLED = 2;
+  // Soft-deleted; not returned in default listings.
+  PROFILE_STATE_ARCHIVED = 3;
+}
+
+// ProfileLimits are runtime caps enforced by the service for every profile.
+message ProfileLimits {
+  // Maximum session length in minutes; 0 means unset / no cap.
+  int32 max_session_minutes = 1;
+  // Maximum tokens per provider request; 0 means unset / no cap.
+  int32 max_tokens_per_request = 2;
+  // Maximum concurrent sessions; 0 means unset / no cap.
+  int32 max_concurrent_sessions = 3;
+  // Daily usage cap in the model's unit_type; 0 means unset / no cap.
+  int32 daily_cap = 4;
+}
+
+// ProfileService manages AI profiles bound to a connection.
+service ProfileService {
+  // ListProfiles returns profiles in the caller's domain.
+  rpc ListProfiles(ListProfilesRequest) returns (ListProfilesResponse) {
+    option (google.api.http) = {
+      get: "/v1/ai/profiles"
+    };
+  }
+
+  // GetProfile returns a single profile by id.
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse) {
+    option (google.api.http) = {
+      get: "/v1/ai/profiles/{id}"
+    };
+  }
+
+  // CreateProfile creates a profile.
+  rpc CreateProfile(CreateProfileRequest) returns (CreateProfileResponse) {
+    option (google.api.http) = {
+      post: "/v1/ai/profiles",
+      body: "profile"
+    };
+  }
+
+  // UpdateProfile updates a profile.
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {
+    option (google.api.http) = {
+      patch: "/v1/ai/profiles/{id}",
+      body: "profile"
+    };
+  }
+
+  // EnableProfile sets state to PROFILE_STATE_ACTIVE.
+  // Disallowed transitions return FAILED_PRECONDITION.
+  rpc EnableProfile(EnableProfileRequest) returns (EnableProfileResponse) {
+    option (google.api.http) = {
+      post: "/v1/ai/profiles/{id}/enable",
+      body: "*"
+    };
+  }
+
+  // DisableProfile sets state to PROFILE_STATE_DISABLED.
+  // Disallowed transitions return FAILED_PRECONDITION.
+  rpc DisableProfile(DisableProfileRequest) returns (DisableProfileResponse) {
+    option (google.api.http) = {
+      post: "/v1/ai/profiles/{id}/disable",
+      body: "*"
+    };
+  }
+
+  // ArchiveProfile soft-deletes a profile (PROFILE_STATE_ARCHIVED).
+  // Hard delete / expunge is out of scope for this version.
+  rpc ArchiveProfile(ArchiveProfileRequest) returns (ArchiveProfileResponse) {
+    option (google.api.http) = {
+      post: "/v1/ai/profiles/{id}/archive",
+      body: "*"
+    };
+  }
+}
+
+// Profile is an AI profile bound to a connection and model.
+message Profile {
+  // Output only. Unique identifier (UUID).
+  string id = 1;
+  // Output only. Owning domain id.
+  int64 domain_id = 2;
+  // Immutable. Bound connection.
+  general.UUIDLookup connection = 3;
+  // Required. Human-readable name unique within the domain.
+  string name = 4;
+  // Immutable. Capability class of the profile.
+  CapabilityType type = 5;
+  // Required. Catalog model this profile uses.
+  general.UUIDLookup model = 6;
+  // Output only. Pricing class copied from the catalog model on save.
+  ModelClass model_class = 7;
+  // Output only. Lifecycle state; changed via Enable/Disable/Archive.
+  ProfileState state = 8;
+  // Whether this profile is the active default for its type in the domain.
+  // When set true, the service clears default on any other active profile of the same type.
+  bool default = 9;
+  // Optional one-hop fallback profile; empty when unset.
+  general.UUIDLookup fallback_profile = 10;
+  // Provider-specific runtime params (free-form; schema may overlay).
+  google.protobuf.Struct params = 11;
+  // Runtime limits enforced by the service.
+  ProfileLimits limits = 12;
+  // Embedding vector size; required when type is embedding, else 0.
+  int32 embedding_dimensions = 13;
+  // Provider-specific options blob.
+  google.protobuf.Struct provider_options = 14;
+  // Output only. Creation time, Unix ms.
+  int64 created_at = 20;
+  // Output only. Last update time, Unix ms.
+  int64 updated_at = 21;
+  // Output only. User who created the profile.
+  general.Lookup created_by = 22;
+  // Output only. User who last updated the profile.
+  general.Lookup updated_by = 23;
+}
+
+// ListProfilesRequest parameters.
+message ListProfilesRequest {
+  // Page size, up to 100. Empty returns the default page size (20).
+  int32 size = 1 [(buf.validate.field).int32 = {gte: 0, lte: 100}];
+  // Page number, starting from 1. Empty returns the first page.
+  int32 page = 2 [(buf.validate.field).int32.gte = 0];
+  // Fields to return. Empty returns id, name, type, state, default, connection, model.
+  repeated string fields = 3;
+  // Comma-separated fields, "-" for descending: name, created_at, type, state.
+  // Default: name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.
+  string sort = 4;
+  // Search by name. * matches any characters.
+  string q = 5;
+  // Connection ids to include; empty means any. Values are OR-ed.
+  repeated string connection_ids = 6 [(buf.validate.field).repeated.items.string.uuid = true];
+  // Types to include; empty means any. Values are OR-ed.
+  repeated CapabilityType types = 7 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  // States to include; empty means any (archived excluded unless listed). Values are OR-ed.
+  repeated ProfileState states = 8 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  // Filter by default flag. Unset returns both.
+  optional bool default = 9;
+}
+
+// ListProfilesResponse is a page of profiles.
+message ListProfilesResponse {
+  repeated Profile items = 1;
+  // Whether a next page exists.
+  bool next = 2;
+}
+
+// GetProfileRequest selects a profile by id.
+message GetProfileRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // Fields to return. Empty returns the default set for detail views.
+  repeated string fields = 2;
+}
+
+// GetProfileResponse wraps the profile.
+message GetProfileResponse {
+  Profile profile = 1;
+}
+
+// CreateProfileRequest wraps the profile to create.
+message CreateProfileRequest {
+  option (buf.validate.message).cel = {
+    id: "ai.profile.name_required"
+    message: "profile name is required"
+    expression: "has(this.profile.name) && this.profile.name != ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "ai.profile.connection_required"
+    message: "profile connection.id is required"
+    expression: "has(this.profile.connection) && this.profile.connection.id != ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "ai.profile.type_required"
+    message: "profile type is required"
+    // CEL enums are ints; 0 = CAPABILITY_TYPE_UNSPECIFIED.
+    expression: "this.profile.type != 0"
+  };
+  option (buf.validate.message).cel = {
+    id: "ai.profile.model_required"
+    message: "profile model.id is required"
+    expression: "has(this.profile.model) && this.profile.model.id != ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "ai.profile.embedding_dimensions"
+    message: "embedding_dimensions is required when type is EMBEDDING"
+    // CEL enums are ints; 4 = CAPABILITY_TYPE_EMBEDDING.
+    expression: "this.profile.type != 4 || this.profile.embedding_dimensions > 0"
+  };
+  Profile profile = 1 [(buf.validate.field).required = true];
+}
+
+// CreateProfileResponse wraps the created profile.
+message CreateProfileResponse {
+  Profile profile = 1;
+}
+
+// UpdateProfileRequest wraps the profile id and updated fields.
+message UpdateProfileRequest {
+  option (buf.validate.message).cel = {
+    id: "ai.profile.update_embedding_dimensions"
+    message: "embedding_dimensions is required when type is EMBEDDING"
+    // CEL enums are ints; 4 = CAPABILITY_TYPE_EMBEDDING.
+    expression: "this.profile.type != 4 || this.profile.embedding_dimensions > 0"
+  };
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  Profile profile = 2 [(buf.validate.field).required = true];
+  // Fields present in the JSON body; filled by the gateway until update_mask is supported.
+  repeated string x_json_mask = 3;
+}
+
+// UpdateProfileResponse wraps the updated profile.
+message UpdateProfileResponse {
+  Profile profile = 1;
+}
+
+// EnableProfileRequest enables a profile.
+message EnableProfileRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// EnableProfileResponse wraps the profile after enable.
+message EnableProfileResponse {
+  Profile profile = 1;
+}
+
+// DisableProfileRequest disables a profile.
+message DisableProfileRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// DisableProfileResponse wraps the profile after disable.
+message DisableProfileResponse {
+  Profile profile = 1;
+}
+
+// ArchiveProfileRequest soft-deletes a profile.
+message ArchiveProfileRequest {
+  string id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+// ArchiveProfileResponse wraps the archived profile.
+message ArchiveProfileResponse {
+  Profile profile = 1;
+}
