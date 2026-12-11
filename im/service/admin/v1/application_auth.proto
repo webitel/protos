@@ -50,6 +50,26 @@ message AppClients {
 
   // JWT Authentication scheme configuration.
   JwtIdentity jwt = 12;
+
+  // OPTIONAL. Anonymous (guest) to authenticated (JWT) Contact linking.
+  // Unset or disabled - Account.LinkIdentity is rejected for this application.
+  IdentityLink identity_link = 13;
+}
+
+// Identity Link configuration.
+//
+// Allows an anonymous guest Contact, authorized with the "identity" grant
+// (e.g. web-widget visitor), to be linked to the authenticated Contact
+// of the customer JWT once the end-user logs in on the customer site.
+// The guest Contact (source) is merged into the JWT Contact (target):
+// thread membership and history are handed over to the target.
+message IdentityLink {
+  // Enables Account.LinkIdentity for this application.
+  bool enabled = 1;
+  // OPTIONAL. Guest identity issuer(s) allowed to be linked (source).
+  // Empty - none: identity link is denied until the anonymous issuer(s) are listed.
+  // The issuer of the authenticated (JWT) contact is never allowed as a source.
+  repeated string issuers = 2;
 }
 
 // Client [sub]network configuration
