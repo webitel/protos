@@ -24,6 +24,10 @@
       "description": "ContactSettingsManagement service provides access to contact settings."
     },
     {
+      "name": "webitel.im.api.gateway.v1.ConversationService",
+      "description": "ConversationService gives read access to the conversations of a thread: client\nservice sessions, each from the client's first message until neither the bot\nnor an operator is working with the client any more."
+    },
+    {
       "name": "webitel.im.api.gateway.v1.Message",
       "description": "Messenger delivers messages from external API to the internal thread system."
     },
@@ -156,6 +160,10 @@
     {
       "name": "webitel.im.service.thread.v1.ContactIdentification",
       "description": "ContactIdentification matches a thread to Webitel CRM contacts.\n\nEvery run searches by the channel identifiers of the thread's external\nmember (IM contact link, WhatsApp number) and by the given criteria (OR),\nappends the result to the thread's candidate list and applies the binding\nrules: a single verified candidate is bound automatically unless an operator\nhas already chosen a contact."
+    },
+    {
+      "name": "webitel.im.service.thread.v1.ConversationService",
+      "description": "ConversationService serves conversations: client service sessions inside\na thread. A conversation opens on the client's first message and closes when\nneither the thread's owner bot nor an operator who joined during it is still\nworking with the client. Internal threads have no conversations."
     },
     {
       "name": "webitel.im.service.thread.v1.ThreadPermissionManagement",
@@ -3691,12 +3699,57 @@
     "/im/v1/messages/search": {
       "get": {
         "summary": "Full-text search over message bodies. Scoped to a single thread when\nthread_id is set, otherwise it spans every thread the caller belongs to.\nEach hit carries its thread_id, so a client can open that dialog and jump\nto the message by passing its id as the history cursor.",
+        "description": "Matches across every thread the caller is a member of unless thread_id is set.\n\nExample request:\n\n```\nGET /im/v1/messages/search?q=order%2048213\u0026size=2\n```",
         "operationId": "MessageHistory_SearchMessages",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "Matches, newest first. A match in a client thread carries its conversation_id; a match outside any conversation (e.g. an internal thread) has none.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.SearchMessageHistoryResponse"
+            },
+            "examples": {
+              "application/json": {
+                "items": [
+                  {
+                    "id": "0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "sender": {
+                      "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                      "contact": {
+                        "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                        "name": "Andrii Melnyk",
+                        "type": "webitel"
+                      },
+                      "role": "ROLE_MEMBER"
+                    },
+                    "type": 1,
+                    "body": "Your order 48213 has been shipped.",
+                    "created_at": "1765195512000",
+                    "seq": "412",
+                    "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                  },
+                  {
+                    "id": "0193a7d0-3a21-7d62-9c4e-7f8a9b0c1d26",
+                    "thread_id": "0193a6e1-4d2c-7b3a-9e18-5f6a7b8c9d02",
+                    "sender": {
+                      "id": "0193a6e1-4d40-7c5b-8a29-6b7c8d9e0f13",
+                      "contact": {
+                        "id": "0193a0f6-4c5d-7e6f-8a71-3c4d5e6f7084",
+                        "name": "Iryna Bondar",
+                        "type": "webitel"
+                      },
+                      "role": "ROLE_OWNER"
+                    },
+                    "type": 1,
+                    "body": "Can you check order 48213 before it ships?",
+                    "created_at": "1765194900000",
+                    "seq": "57"
+                  }
+                ],
+                "next_cursor": {
+                  "id": "0193a7d0-3a21-7d62-9c4e-7f8a9b0c1d26"
+                }
+              }
             }
           },
           "default": {
@@ -4054,12 +4107,109 @@
     "/im/v1/threads": {
       "get": {
         "summary": "Search threads with filters",
+        "description": "Thread.variables are the thread's own variables merged with the variables of the open conversation; with none open, only the thread's own. LocateVariables returns the variables of a given conversation.\n\nExample request:\n\n```\nGET /im/v1/threads?ids=0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\u0026fields=id,type,members,last_msg,variables,unread_count,channel\n```",
         "operationId": "ThreadManagement_Search",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "Threads matching the filter.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.SearchThreadResponse"
+            },
+            "examples": {
+              "application/json": {
+                "items": [
+                  {
+                    "id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "created_at": "1765016400000",
+                    "updated_at": "1765195512000",
+                    "type": "DIRECT",
+                    "members": [
+                      {
+                        "id": "0193a7c2-5b20-7a11-8c01-3d4e5f607182",
+                        "contact": {
+                          "id": "0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51",
+                          "name": "Olena Kovalenko",
+                          "type": "telegram"
+                        },
+                        "role": "ROLE_OWNER"
+                      },
+                      {
+                        "id": "0193a7c2-5b21-7b22-9d12-4e5f60718293",
+                        "contact": {
+                          "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                          "name": "Support bot",
+                          "type": "bot",
+                          "is_bot": true
+                        },
+                        "role": "ROLE_OWNER"
+                      },
+                      {
+                        "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                        "contact": {
+                          "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                          "name": "Andrii Melnyk",
+                          "type": "webitel"
+                        },
+                        "role": "ROLE_MEMBER"
+                      }
+                    ],
+                    "last_msg": {
+                      "id": "0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15",
+                      "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                      "sender": {
+                        "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                        "contact": {
+                          "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                          "name": "Andrii Melnyk",
+                          "type": "webitel"
+                        },
+                        "role": "ROLE_MEMBER"
+                      },
+                      "type": 1,
+                      "body": "Your order 48213 has been shipped.",
+                      "created_at": "1765195512000",
+                      "seq": "412",
+                      "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                    },
+                    "variables": {
+                      "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                      "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11",
+                      "variables": {
+                        "language": {
+                          "value": "uk",
+                          "set_by": {
+                            "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                            "name": "Support bot",
+                            "type": "bot",
+                            "is_bot": true
+                          },
+                          "set_at": "1765016450000",
+                          "scope": "VARIABLE_SCOPE_THREAD"
+                        },
+                        "order_id": {
+                          "value": "48213",
+                          "set_by": {
+                            "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                            "name": "Support bot",
+                            "type": "bot",
+                            "is_bot": true
+                          },
+                          "set_at": "1765195380000",
+                          "scope": "VARIABLE_SCOPE_CONVERSATION"
+                        }
+                      }
+                    },
+                    "unread_count": 1,
+                    "channel": {
+                      "type": "THREAD_CHANNEL_TYPE_TELEGRAM_BOT",
+                      "name": "Telegram support",
+                      "id": "17"
+                    }
+                  }
+                ],
+                "next": false,
+                "updates_cursor": "Ab3kZ2xvYmFsOjE3NjUxOTU1MTIwMDA"
+              }
             }
           },
           "default": {
@@ -4392,12 +4542,103 @@
     "/im/v1/threads/{id}": {
       "get": {
         "summary": "Returns a single thread by its identifier.",
+        "description": "Example request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\n```",
         "operationId": "ThreadManagement_Get",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "The thread.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.Thread"
+            },
+            "examples": {
+              "application/json": {
+                "id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                "created_at": "1765016400000",
+                "updated_at": "1765195512000",
+                "type": "DIRECT",
+                "members": [
+                  {
+                    "id": "0193a7c2-5b20-7a11-8c01-3d4e5f607182",
+                    "contact": {
+                      "id": "0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51",
+                      "name": "Olena Kovalenko",
+                      "type": "telegram"
+                    },
+                    "role": "ROLE_OWNER"
+                  },
+                  {
+                    "id": "0193a7c2-5b21-7b22-9d12-4e5f60718293",
+                    "contact": {
+                      "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                      "name": "Support bot",
+                      "type": "bot",
+                      "is_bot": true
+                    },
+                    "role": "ROLE_OWNER"
+                  },
+                  {
+                    "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                    "contact": {
+                      "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                      "name": "Andrii Melnyk",
+                      "type": "webitel"
+                    },
+                    "role": "ROLE_MEMBER"
+                  }
+                ],
+                "last_msg": {
+                  "id": "0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15",
+                  "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                  "sender": {
+                    "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                    "contact": {
+                      "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                      "name": "Andrii Melnyk",
+                      "type": "webitel"
+                    },
+                    "role": "ROLE_MEMBER"
+                  },
+                  "type": 1,
+                  "body": "Your order 48213 has been shipped.",
+                  "created_at": "1765195512000",
+                  "seq": "412",
+                  "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                },
+                "variables": {
+                  "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                  "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11",
+                  "variables": {
+                    "language": {
+                      "value": "uk",
+                      "set_by": {
+                        "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                        "name": "Support bot",
+                        "type": "bot",
+                        "is_bot": true
+                      },
+                      "set_at": "1765016450000",
+                      "scope": "VARIABLE_SCOPE_THREAD"
+                    },
+                    "order_id": {
+                      "value": "48213",
+                      "set_by": {
+                        "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                        "name": "Support bot",
+                        "type": "bot",
+                        "is_bot": true
+                      },
+                      "set_at": "1765195380000",
+                      "scope": "VARIABLE_SCOPE_CONVERSATION"
+                    }
+                  }
+                },
+                "unread_count": 1,
+                "channel": {
+                  "type": "THREAD_CHANNEL_TYPE_TELEGRAM_BOT",
+                  "name": "Telegram support",
+                  "id": "17"
+                }
+              }
             }
           },
           "default": {
@@ -4541,6 +4782,81 @@
         ]
       }
     },
+    "/im/v1/threads/{thread_id}/conversations": {
+      "get": {
+        "summary": "Lists the conversations of a thread, newest first. Available to whoever may\nread the thread's message history.",
+        "description": "Example request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/conversations?page=1\u0026size=20\n```",
+        "operationId": "ConversationService_ListConversations",
+        "responses": {
+          "200": {
+            "description": "Conversations, newest first. The first one is still open: it has no closed_at and no close_reason.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.ListConversationsResponse"
+            },
+            "examples": {
+              "application/json": {
+                "items": [
+                  {
+                    "id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "created_at": "1765195320000"
+                  },
+                  {
+                    "id": "0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "created_at": "1765102800000",
+                    "closed_at": "1765104420000",
+                    "close_reason": "CONVERSATION_CLOSE_REASON_AGENT_LEAVE"
+                  },
+                  {
+                    "id": "0193a291-1f07-7e63-a0c8-9b4d1e2f3a33",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "created_at": "1765016400000",
+                    "closed_at": "1765016700000",
+                    "close_reason": "CONVERSATION_CLOSE_REASON_FLOW_END"
+                  }
+                ],
+                "next": false
+              }
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "thread_id",
+            "description": "Thread to list the conversations of.",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "page",
+            "description": "Page number (1-based). Unset returns the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "size",
+            "description": "Number of conversations per page, at most 100. Unset returns 20.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "tags": [
+          "webitel.im.api.gateway.v1.ConversationService"
+        ]
+      }
+    },
     "/im/v1/threads/{thread_id}/crm_contact": {
       "put": {
         "summary": "Sets (or clears) the CRM contact selected by the operator for the thread.\nNeeds read access to the contact. With write access, the thread's IM\ncontact is also linked to it, unless another CRM contact holds it.",
@@ -4583,12 +4899,58 @@
     "/im/v1/threads/{thread_id}/left_threads/messages": {
       "get": {
         "summary": "Searches messages grouped by the user's closed membership periods\nwithin a thread. Active memberships are excluded — their\nmessages are available via SearchThreadMessagesHistory.",
+        "description": "Messages of the caller's closed membership periods, newest first.\n\nExample request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/left_threads/messages?size=2\n```",
         "operationId": "MessageHistory_SearchLeftThreadsMessagesHistory",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "Messages, newest first. Every message carries the conversation it belongs to; messages outside any conversation have no conversation_id.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.SearchMessageHistoryResponse"
+            },
+            "examples": {
+              "application/json": {
+                "items": [
+                  {
+                    "id": "0193a2f1-7b30-7c11-9d02-4a5b6c7d8e21",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "sender": {
+                      "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                      "contact": {
+                        "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                        "name": "Andrii Melnyk",
+                        "type": "webitel"
+                      },
+                      "role": "ROLE_MEMBER"
+                    },
+                    "type": 1,
+                    "body": "Order 47950 is on its way, it will arrive tomorrow.",
+                    "created_at": "1765102900000",
+                    "seq": "289",
+                    "conversation_id": "0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22"
+                  },
+                  {
+                    "id": "0193a2f0-9c12-7a41-8b03-3e4f5a6b7c19",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "sender": {
+                      "id": "0193a7c2-5b20-7a11-8c01-3d4e5f607182",
+                      "contact": {
+                        "id": "0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51",
+                        "name": "Olena Kovalenko",
+                        "type": "telegram"
+                      },
+                      "role": "ROLE_OWNER"
+                    },
+                    "type": 1,
+                    "body": "When will order 47950 arrive?",
+                    "created_at": "1765102830000",
+                    "seq": "288",
+                    "conversation_id": "0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22"
+                  }
+                ],
+                "next_cursor": {
+                  "id": "0193a2f0-9c12-7a41-8b03-3e4f5a6b7c19"
+                }
+              }
             }
           },
           "default": {
@@ -5255,12 +5617,43 @@
     "/im/v1/threads/{thread_id}/variables": {
       "get": {
         "summary": "Retrieves all variables for a specific thread.",
+        "description": "Returns the thread's own variables merged with the variables of the open conversation, or of conversation_id when passed; with none open and none passed, only the thread's own.\n\nExample request:\n\n```\nGET /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/variables?conversation_id=0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22\n```",
         "operationId": "ThreadManagement_LocateVariables",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "Variables; scope tells the level of each one.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadVariables"
+            },
+            "examples": {
+              "application/json": {
+                "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                "conversation_id": "0193a7c2-6a80-7c2e-b1d4-2e9f0a7c5d22",
+                "variables": {
+                  "language": {
+                    "value": "uk",
+                    "set_by": {
+                      "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                      "name": "Support bot",
+                      "type": "bot",
+                      "is_bot": true
+                    },
+                    "set_at": "1765016450000",
+                    "scope": "VARIABLE_SCOPE_THREAD"
+                  },
+                  "order_id": {
+                    "value": "47950",
+                    "set_by": {
+                      "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                      "name": "Support bot",
+                      "type": "bot",
+                      "is_bot": true
+                    },
+                    "set_at": "1765102860000",
+                    "scope": "VARIABLE_SCOPE_CONVERSATION"
+                  }
+                }
+              }
             }
           },
           "default": {
@@ -5277,6 +5670,13 @@
             "in": "path",
             "required": true,
             "type": "string"
+          },
+          {
+            "name": "conversation_id",
+            "description": "Conversation whose variables are merged in instead of the open one.",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -5285,12 +5685,43 @@
       },
       "post": {
         "summary": "Sets or updates variables for a specific thread.\nExisting variables with the same keys will be overwritten if were setted by the caller.\nNew variables will be created if they do not exist.",
+        "description": "Without scope the variables go to the thread's open conversation, or to the thread when no conversation is open. VARIABLE_SCOPE_THREAD keeps them for every conversation of the thread. The conversation is never passed: it is always the open one.\n\nExample request:\n\n```\nPOST /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/variables\n\n{\"variables\":[{\"key\":\"language\",\"value\":\"uk\"}],\"scope\":\"VARIABLE_SCOPE_THREAD\"}\n```",
         "operationId": "ThreadManagement_SetVariables",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "The thread's variables merged with those of the open conversation, after the change.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadVariables"
+            },
+            "examples": {
+              "application/json": {
+                "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11",
+                "variables": {
+                  "language": {
+                    "value": "uk",
+                    "set_by": {
+                      "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                      "name": "Support bot",
+                      "type": "bot",
+                      "is_bot": true
+                    },
+                    "set_at": "1765016450000",
+                    "scope": "VARIABLE_SCOPE_THREAD"
+                  },
+                  "order_id": {
+                    "value": "48213",
+                    "set_by": {
+                      "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                      "name": "Support bot",
+                      "type": "bot",
+                      "is_bot": true
+                    },
+                    "set_at": "1765195380000",
+                    "scope": "VARIABLE_SCOPE_CONVERSATION"
+                  }
+                }
+              }
             }
           },
           "default": {
@@ -5325,12 +5756,32 @@
     "/im/v1/threads/{thread_id}/variables/flush": {
       "delete": {
         "summary": "Removes specified variables from a thread with caller's permission.\nIf no keys are provided, all variables may be removed\ndepending on implementation.",
+        "description": "scope works as in SetVariables.\n\nExample request:\n\n```\nDELETE /im/v1/threads/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/variables/flush\n\n{\"keys\":[\"order_id\"],\"scope\":\"VARIABLE_SCOPE_CONVERSATION\"}\n```",
         "operationId": "ThreadManagement_FlushVariables",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "The remaining variables.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadVariables"
+            },
+            "examples": {
+              "application/json": {
+                "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11",
+                "variables": {
+                  "language": {
+                    "value": "uk",
+                    "set_by": {
+                      "id": "0193a0f4-7a8b-7c9d-8e0f-1a2b3c4d5e62",
+                      "name": "Support bot",
+                      "type": "bot",
+                      "is_bot": true
+                    },
+                    "set_at": "1765016450000",
+                    "scope": "VARIABLE_SCOPE_THREAD"
+                  }
+                }
+              }
             }
           },
           "default": {
@@ -5365,12 +5816,43 @@
     "/im/v1/updates": {
       "post": {
         "summary": "GetUpdates returns what changed across all of the caller's threads since cursor, as a\ndiff per thread the client applies on top of its UI.",
+        "description": "Every new or changed message carries its conversation_id, the same as in the history.\n\nExample request:\n\n```\nPOST /im/v1/updates\n\n{\"cursor\":\"Ab3kZ2xvYmFsOjE3NjUxOTU1MTIwMDA\"}\n```",
         "operationId": "Updates_GetUpdates",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "Changes per thread since cursor.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.GetUpdatesResponse"
+            },
+            "examples": {
+              "application/json": {
+                "cursor": "Ab3kZ2xvYmFsOjE3NjUxOTU2MDAwMDA",
+                "threads": [
+                  {
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "unread_count": "1",
+                    "messages": [
+                      {
+                        "id": "0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15",
+                        "sender": {
+                          "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                          "contact": {
+                            "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                            "name": "Andrii Melnyk",
+                            "type": "webitel"
+                          },
+                          "role": "ROLE_MEMBER"
+                        },
+                        "type": 1,
+                        "body": "Your order 48213 has been shipped.",
+                        "created_at": "1765195512000",
+                        "seq": "412",
+                        "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           },
           "default": {
@@ -5461,12 +5943,73 @@
     "/im/v1/{thread_id}/messages": {
       "get": {
         "summary": "Searches messages within a specific thread.\nSupports cursor-based pagination and field selection.",
+        "description": "Pass conversation_id to get the messages of one conversation only; take it from HistoryMessage.conversation_id or the conversation list.\n\nExample request:\n\n```\nGET /im/v1/0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01/messages?conversation_id=0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\u0026size=3\n```",
         "operationId": "MessageHistory_SearchThreadMessagesHistory",
         "responses": {
           "200": {
-            "description": "A successful response.",
+            "description": "Messages, newest first. Every message carries the conversation it belongs to; messages outside any conversation have no conversation_id.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.SearchMessageHistoryResponse"
+            },
+            "examples": {
+              "application/json": {
+                "items": [
+                  {
+                    "id": "0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "sender": {
+                      "id": "0193a7da-1c45-7d33-a8e9-5f60718293a4",
+                      "contact": {
+                        "id": "0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73",
+                        "name": "Andrii Melnyk",
+                        "type": "webitel"
+                      },
+                      "role": "ROLE_MEMBER"
+                    },
+                    "type": 1,
+                    "body": "Your order 48213 has been shipped.",
+                    "created_at": "1765195512000",
+                    "seq": "412",
+                    "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                  },
+                  {
+                    "id": "0193a7da-1c60-7e02-a1b2-5c6d7e8f9a04",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "type": 4,
+                    "created_at": "1765195410000",
+                    "seq": "411",
+                    "system": {
+                      "type": "user_joined",
+                      "metadata": {
+                        "member_id": "0193a7da-1c45-7d33-a8e9-5f60718293a4"
+                      }
+                    },
+                    "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                  },
+                  {
+                    "id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b10",
+                    "thread_id": "0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01",
+                    "sender": {
+                      "id": "0193a7c2-5b20-7a11-8c01-3d4e5f607182",
+                      "contact": {
+                        "id": "0193a1b0-2c3d-7e4f-8a9b-0c1d2e3f4a51",
+                        "name": "Olena Kovalenko",
+                        "type": "telegram"
+                      },
+                      "role": "ROLE_OWNER"
+                    },
+                    "type": 1,
+                    "body": "Hi, where is my order?",
+                    "created_at": "1765195320000",
+                    "seq": "410",
+                    "conversation_id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11"
+                  }
+                ],
+                "next_cursor": {
+                  "id": "0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b10"
+                },
+                "updates_cursor": "Ab3kZ2xvYmFsOjE3NjUxOTU1MTIwMDA"
+              }
             }
           },
           "default": {
@@ -5557,6 +6100,13 @@
             "required": false,
             "type": "integer",
             "format": "int64"
+          },
+          {
+            "name": "conversation_id",
+            "description": "Only messages of this conversation.",
+            "in": "query",
+            "required": false,
+            "type": "string"
           }
         ],
         "tags": [
@@ -6009,6 +6559,47 @@
           "$ref": "#/definitions/webitel.im.api.gateway.v1.UserFilter"
         }
       }
+    },
+    "webitel.im.api.gateway.v1.Conversation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique conversation identifier."
+        },
+        "thread_id": {
+          "type": "string",
+          "description": "Thread the conversation belongs to."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Opening timestamp (Unix time, milliseconds): the client's first message."
+        },
+        "closed_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Closing timestamp (Unix time, milliseconds). Unset while the conversation is open."
+        },
+        "close_reason": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.ConversationCloseReason",
+          "description": "Unset while the conversation is open."
+        }
+      },
+      "description": "Conversation is one client service session inside a thread.\nEvery message of the session carries its id in conversation_id."
+    },
+    "webitel.im.api.gateway.v1.ConversationCloseReason": {
+      "type": "string",
+      "enum": [
+        "CONVERSATION_CLOSE_REASON_UNSPECIFIED",
+        "CONVERSATION_CLOSE_REASON_FLOW_END",
+        "CONVERSATION_CLOSE_REASON_FLOW_ERR",
+        "CONVERSATION_CLOSE_REASON_CLIENT_LEAVE",
+        "CONVERSATION_CLOSE_REASON_AGENT_LEAVE",
+        "CONVERSATION_CLOSE_REASON_FLOW_LOST"
+      ],
+      "default": "CONVERSATION_CLOSE_REASON_UNSPECIFIED",
+      "description": "ConversationCloseReason is why a conversation was closed.\n\n - CONVERSATION_CLOSE_REASON_UNSPECIFIED: Not set.\n - CONVERSATION_CLOSE_REASON_FLOW_END: The bot's flow finished and no operators were left.\n - CONVERSATION_CLOSE_REASON_FLOW_ERR: The bot's flow finished with an error and no operators were left.\n - CONVERSATION_CLOSE_REASON_CLIENT_LEAVE: The client left with /close, even while an operator was still in the thread.\n - CONVERSATION_CLOSE_REASON_AGENT_LEAVE: The last operator left after the bot's flow had ended.\n - CONVERSATION_CLOSE_REASON_FLOW_LOST: The bot's flow was lost (e.g. flow service restart) and no operators were left."
     },
     "webitel.im.api.gateway.v1.CreateBotRequest": {
       "type": "object",
@@ -6584,6 +7175,10 @@
           },
           "description": "Members the message could not be delivered to, with the provider's reason.\nEmpty when it reached everyone; an entry is dropped once a later delivery succeeds."
         },
+        "conversation_id": {
+          "type": "string",
+          "description": "Conversation the message belongs to. Empty for messages outside any\nconversation: internal threads, a welcome before the client's first\nmessage, messages sent before conversations were introduced."
+        },
         "origin_thread_id": {
           "type": "string",
           "description": "Thread the message was originally posted in, when it differs from\nthread_id: the message comes from an earlier conversation merged into\nthis thread after the guest logged in. Empty otherwise."
@@ -7104,6 +7699,23 @@
         },
         "crm_contact_source": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.CrmContactSource"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.ListConversationsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.im.api.gateway.v1.Conversation"
+          },
+          "description": "Conversations, newest first."
+        },
+        "next": {
+          "type": "boolean",
+          "description": "True when there are more pages."
         }
       }
     },
@@ -8110,6 +8722,10 @@
             "type": "string"
           },
           "description": "List of variable keys to flush."
+        },
+        "scope": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.VariableScope",
+          "description": "Level to remove the keys from; the conversation is the current open one."
         }
       },
       "description": "FlushVariablesRequest defines parameters\nfor flushing thread variables by thread ID."
@@ -8140,6 +8756,10 @@
             "$ref": "#/definitions/webitel.im.api.gateway.v1.VariableEntryRequest"
           },
           "description": "List of variables to set or update.\nExisting variables with the same keys will be overwritten."
+        },
+        "scope": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.VariableScope",
+          "description": "Where the variables are written. The conversation is always the thread's\ncurrent open one; it is never passed by the caller."
         }
       },
       "description": "SetVariablesRequest defines parameters\nfor setting or updating thread variables."
@@ -8507,7 +9127,11 @@
           "additionalProperties": {
             "$ref": "#/definitions/webitel.im.api.gateway.v1.VariableEntry"
           },
-          "description": "Key-value map of variables.\nKey is the variable name, value contains data and metadata."
+          "description": "Key-value map of variables: the thread's own merged with one conversation's.\nA conversation variable wins over a thread one with the same key.\nKey is the variable name, value contains data and metadata."
+        },
+        "conversation_id": {
+          "type": "string",
+          "description": "Conversation whose variables are merged in: the requested one, otherwise\nthe open one. Empty when none is open and none was requested."
         }
       },
       "description": "ThreadVariables contains all variables associated with a thread."
@@ -8673,6 +9297,10 @@
         "reacted_metadata": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.InteractiveCallback",
           "description": "The button press on an interactive message; unset until a button is pressed."
+        },
+        "conversation_id": {
+          "type": "string",
+          "description": "Conversation the message belongs to; same as HistoryMessage.conversation_id."
         }
       },
       "description": "UpdatedMessage is what a client needs to render or re-render a message bubble."
@@ -8748,6 +9376,10 @@
           "type": "string",
           "format": "int64",
           "description": "Timestamp when the variable was set (Unix time, milliseconds)."
+        },
+        "scope": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.VariableScope",
+          "description": "Level the variable lives on."
         }
       },
       "description": "VariableEntry represents a single variable value\nalong with metadata about who and when it was set."
@@ -8764,6 +9396,16 @@
         }
       },
       "description": "VariableEntryRequest represents a variable update operation."
+    },
+    "webitel.im.api.gateway.v1.VariableScope": {
+      "type": "string",
+      "enum": [
+        "VARIABLE_SCOPE_UNSPECIFIED",
+        "VARIABLE_SCOPE_CONVERSATION",
+        "VARIABLE_SCOPE_THREAD"
+      ],
+      "default": "VARIABLE_SCOPE_UNSPECIFIED",
+      "description": "VariableScope is the level a variable lives on.\n\n - VARIABLE_SCOPE_UNSPECIFIED: Conversation when the thread has one open, otherwise thread.\n - VARIABLE_SCOPE_CONVERSATION: Belongs to a single conversation; a new conversation starts without it.\n - VARIABLE_SCOPE_THREAD: Belongs to the thread and is visible in every conversation."
     },
     "webitel.im.api.gateway.v1.Via": {
       "type": "object",

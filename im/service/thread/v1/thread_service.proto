@@ -643,6 +643,17 @@ message CompleteBotControlRequest {
   // Fencing token received in bot.control.granted.v1.
   // Must match the current control_epoch; stale or duplicate requests are rejected.
   int64 control_epoch = 4;
+
+  // Conversation of the completing run, as returned by BeginConversation.
+  // Only this conversation is closed, so a late completion never closes a
+  // conversation opened after it. Empty: the current open one.
+  string conversation_id = 5 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  // The schema finished with an error: the conversation closes with FLOW_ERR instead of FLOW_END.
+  bool failed = 6;
 }
 
 message CompleteBotControlResponse {}
@@ -720,10 +731,21 @@ message SetCrmContactResponse {
 
 // #region Thread Variables
 
+// VariableScope is the level a variable lives on.
+enum VariableScope {
+  // Conversation when the thread has one open, otherwise thread.
+  VARIABLE_SCOPE_UNSPECIFIED = 0;
+  // Belongs to a single conversation; a new conversation starts without it.
+  VARIABLE_SCOPE_CONVERSATION = 1;
+  // Belongs to the thread and is visible in every conversation.
+  VARIABLE_SCOPE_THREAD = 2;
+}
+
 message VariableEntry {
   google.protobuf.Value value = 1;
   string set_by = 2;
   int64 set_at = 3;
+  VariableScope scope = 4;
 }
 
 message VariableEntryRequest {
@@ -731,15 +753,23 @@ message VariableEntryRequest {
   google.protobuf.Value value = 2;
 }
 
+// ThreadVariables are the thread's own variables merged with the variables of
+// one conversation; a conversation variable wins over a thread one with the same key.
 message ThreadVariables {
   string thread_id = 1;
   map<string, VariableEntry> variables = 2;
+  // Conversation whose variables are merged in: the requested one, otherwise
+  // the open one. Empty when none is open and none was requested.
+  string conversation_id = 3;
 }
 
 message SetVariablesRequest {
   string thread_id = 1 [(buf.validate.field).string.uuid = true];
   repeated VariableEntryRequest variables = 2;
   string member_id = 3 [(buf.validate.field).string.uuid = true];
+  // Where the variables are written. The conversation is always the current
+  // open one, resolved by im-thread.
+  VariableScope scope = 4 [(buf.validate.field).enum.defined_only = true];
 }
 
 message SearchVariablesResponse {
@@ -780,6 +810,11 @@ message LocateVariablesRequest {
     (buf.validate.field).int32.gt = 0,
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
+  // Conversation whose variables are merged in instead of the open one.
+  string conversation_id = 4 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
 }
 
 message FlushVariablesRequest {
@@ -788,6 +823,9 @@ message FlushVariablesRequest {
   string member_id = 2 [(buf.validate.field).string.uuid = true];
 
   repeated string keys = 3;
+
+  // Level to remove the keys from; the conversation is the current open one.
+  VariableScope scope = 4 [(buf.validate.field).enum.defined_only = true];
 }
 
 // #endregion

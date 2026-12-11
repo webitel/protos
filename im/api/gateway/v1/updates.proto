@@ -8,6 +8,7 @@ import "api/gateway/v1/thread_member.proto";
 import "buf/validate/validate.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
+import "protoc-gen-openapiv2/options/annotations.proto";
 
 option go_package = "github.com/webitel/im-gateway-service/gen/api/gateway/v1;gateway";
 
@@ -19,6 +20,19 @@ service Updates {
     option (google.api.http) = {
       post: "/im/v1/updates"
       body: "*"
+    };
+    option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+      description: "Every new or changed message carries its conversation_id, the same as in the history.\n\nExample request:\n\n```\nPOST /im/v1/updates\n\n{\"cursor\":\"Ab3kZ2xvYmFsOjE3NjUxOTU1MTIwMDA\"}\n```"
+      responses: {
+        key: "200"
+        value: {
+          description: "Changes per thread since cursor."
+          examples: {
+            key: "application/json"
+            value: "{\"cursor\":\"Ab3kZ2xvYmFsOjE3NjUxOTU2MDAwMDA\",\"threads\":[{\"thread_id\":\"0193a7c2-5b1e-7d40-9f3a-1c2e4b6d8f01\",\"unread_count\":\"1\",\"messages\":[{\"id\":\"0193a7dc-4e10-7f01-b2c3-6d7e8f9a0b15\",\"sender\":{\"id\":\"0193a7da-1c45-7d33-a8e9-5f60718293a4\",\"contact\":{\"id\":\"0193a0f5-3b4c-7d5e-9f60-2b3c4d5e6f73\",\"name\":\"Andrii Melnyk\",\"type\":\"webitel\"},\"role\":\"ROLE_MEMBER\"},\"type\":1,\"body\":\"Your order 48213 has been shipped.\",\"created_at\":\"1765195512000\",\"seq\":\"412\",\"conversation_id\":\"0193a7d9-02c4-7b1a-8e55-6f0a2d3c4b11\"}]}]}"
+          }
+        }
+      }
     };
   }
 }
@@ -133,6 +147,8 @@ message UpdatedMessage {
   repeated DeliveryFailure failures = 18;
   // The button press on an interactive message; unset until a button is pressed.
   InteractiveCallback reacted_metadata = 19;
+  // Conversation the message belongs to; same as HistoryMessage.conversation_id.
+  string conversation_id = 20;
 }
 
 message ThreadMemberChange {
