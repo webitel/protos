@@ -29730,6 +29730,41 @@
         }
       }
     },
+    "/im/v1/account/link": {
+      "post": {
+        "description": "Called once the guest of the widget logs in on the customer site.\n[X-Webitel-Access] ; REQUIRED. Customer JWT (target Contact).\n[X-Webitel-Client] ; REQUIRED. Application (Client) ID.\n[X-Webitel-Device] ; REQUIRED. Device ID.",
+        "tags": [
+          "webitel.im.api.gateway.v1.Account"
+        ],
+        "summary": "Link anonymous (guest) identity to the authenticated (JWT) Contact.",
+        "operationId": "Account_LinkIdentity",
+        "parameters": [
+          {
+            "description": "Link anonymous (guest) identity request.",
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.LinkIdentityRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.LinkIdentityResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
     "/im/v1/auth/device": {
       "post": {
         "tags": [
@@ -74740,6 +74775,10 @@
           "description": "Arbitrary message metadata.\nCan contain structured data depending on message type.",
           "type": "object"
         },
+        "origin_thread_id": {
+          "description": "Thread the message was originally posted in, when it differs from\nthread_id: the message comes from an earlier conversation merged into\nthis thread after the guest logged in. Empty otherwise.",
+          "type": "string"
+        },
         "reacted_metadata": {
           "description": "Metadata for button reaction for interactive message.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.InteractiveCallback"
@@ -75237,6 +75276,46 @@
         "section": {
           "description": "The header text for this section. Must be concise and descriptive.",
           "type": "string"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.LinkIdentityRequest": {
+      "description": "Link anonymous (guest) identity request.",
+      "type": "object",
+      "properties": {
+        "guest_access_token": {
+          "description": "REQUIRED. Access token of the anonymous (guest) Authorization (source).\nOPTIONAL on retry of a pending link ( state ).",
+          "type": "string"
+        },
+        "state": {
+          "description": "OPTIONAL. Opaque state of a pending link to retry (complete).",
+          "type": "string"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.LinkIdentityResponse": {
+      "description": "Link anonymous (guest) identity result.",
+      "type": "object",
+      "properties": {
+        "already_linked": {
+          "description": "The source was already linked to the target before this request.",
+          "type": "boolean"
+        },
+        "authorization": {
+          "description": "Authorization (Session) of the target (JWT) Contact.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.Authorization"
+        },
+        "pending": {
+          "description": "The link is recorded but the hand-over is not completed yet.\nRetry the request later to complete.",
+          "type": "boolean"
+        },
+        "source": {
+          "description": "Guest (source) Contact that was linked.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.AuthContact"
+        },
+        "target": {
+          "description": "Authenticated (target) Contact linked to.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.AuthContact"
         }
       }
     },
