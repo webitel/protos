@@ -49399,6 +49399,33 @@
             "collectionFormat": "multi",
             "name": "fields",
             "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "description": "Filters combine with each other and with q.",
+            "name": "team_id",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "enum": [
+                "WORKING_SCHEDULE_STATE_UNSPECIFIED",
+                "WORKING_SCHEDULE_STATE_DRAFT",
+                "WORKING_SCHEDULE_STATE_PENDING",
+                "WORKING_SCHEDULE_STATE_ACTIVE",
+                "WORKING_SCHEDULE_STATE_ARCHIVED"
+              ],
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "name": "state",
+            "in": "query"
           }
         ],
         "responses": {
@@ -49470,10 +49497,11 @@
         }
       },
       "delete": {
+        "description": "Refusals: storage.working_schedule.active - an active or pending schedule, until its state\nchanges; storage.working_schedule.archived - an archived schedule is read only.",
         "tags": [
           "WorkingScheduleService"
         ],
-        "summary": "Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule\nrefuses with storage.working_schedule.active until its state changes.",
+        "summary": "Deletes a draft schedule with its shifts, pauses and skills; absences stay.",
         "operationId": "WorkingScheduleService_DeleteWorkingSchedule",
         "parameters": [
           {
@@ -49535,15 +49563,13 @@
             }
           }
         }
-      }
-    },
-    "/wfm/lookups/working_schedules/{id}/agents/{agent_id}": {
+      },
       "delete": {
         "tags": [
           "WorkingScheduleService"
         ],
-        "summary": "Removes an agent with their shifts in this schedule; absences stay.",
-        "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgent",
+        "summary": "Removes agents with their shifts in this schedule; absences stay.",
+        "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgents",
         "parameters": [
           {
             "type": "string",
@@ -49553,18 +49579,21 @@
             "required": true
           },
           {
-            "type": "string",
-            "format": "int64",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
             "name": "agent_id",
-            "in": "path",
-            "required": true
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/wfmUpdateWorkingScheduleRemoveAgentResponse"
+              "$ref": "#/definitions/wfmUpdateWorkingScheduleRemoveAgentsResponse"
             }
           }
         }
@@ -83453,14 +83482,8 @@
         }
       }
     },
-    "wfmUpdateWorkingScheduleRemoveAgentResponse": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
+    "wfmUpdateWorkingScheduleRemoveAgentsResponse": {
+      "type": "object"
     },
     "wfmUpdateWorkingScheduleResponse": {
       "type": "object",
