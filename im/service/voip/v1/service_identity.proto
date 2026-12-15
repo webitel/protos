@@ -1,0 +1,123 @@
+syntax = "proto3";
+
+package webitel.im.service.voip.v1;
+
+import "google/rpc/status.proto";
+
+option go_package = "github.com/webitel/im-account-service/proto/gen/im/service/voip/v1;voippb";
+
+// VoIP Identity service
+service Identity {
+  // Lookup for VoIP / SIP Contact Identity ;
+  // resolves the IM Contact SIP AOR (user@realm) to route the call to.
+  rpc GetContact(ContactRequest) returns (ContactList);
+}
+
+message ContactRequest {
+  // Page number. Offset
+  int32 page = 1;
+  // Size number. Limit records per page
+  int32 size = 2;
+  // Set of (Contact) fields to be returned into result.
+  // [NOT] implemented ; ignored.
+  repeated string fields = 3;
+  // Sort result by field(s) order.
+  // [NOT] implemented ; ignored.
+  repeated string sort = 4;
+
+  // Query string as a term of search ; Contact's name or username.
+  string q = 11;
+  // Filter by Business Account (domain.id).
+  // Either [dc] or [realm] is REQUIRED.
+  int64 dc = 12;
+  // Filter by SIP AOR user (IM Contact) identifier(s):
+  // base64url(im-contact.id) -or- im-contact.id (UUID) itself.
+  repeated string id = 13;
+  // Filter by Application [client_id] scope
+  string app = 14;
+  // Filter by SIP realm (domain.name) ; case-insensitive.
+  // Either [dc] or [realm] is REQUIRED.
+  string realm = 15;
+}
+
+// VoIP / SIP Contact Identity ; the SIP model of the IM Contact.
+// NOT the IM Contact (contacts.Contact) model itself.
+message Contact {
+  // Business [D]omain [C]omponent Identifier
+  int64 dc = 1;
+  // SIP.user to route the call to ; callee_id_number:
+  // - [webitel] user : extension ;
+  // - [user], [bot]  : the requested AOR user.
+  string id = 2;
+  // SIP.display_name ; callee_id_name
+  string name = 3;
+  // SIP.realm ; business domain.name (lower-cased)
+  string realm = 4;
+
+  // Identity / reference
+  oneof identity { // contact
+    // IM [ro]bot identity
+    BotIdentity bot = 11;
+    // IM end-User identity
+    UserIdentity user = 12;
+    // Webitel end-User identity
+    // Contact.id ~ extension / phone number
+    WebitelIdentity webitel = 13;
+  }
+
+  // Decline SIP origination status [To] this Contact ; unset - OK.
+  // [code] is the SIP response status code (NOT the gRPC code):
+  // - (404) Not Found ; broken references, e.g.: [webitel] user deleted or has no extension,
+  //         [bot] voice flow schema not found, [app] not found ..
+  // - (480) Temporarily Unavailable ; e.g. [webitel] user DND
+  // - (486) Busy Here
+  // - (603) Decline ; calls not allowed, e.g.: [bot] has no voice flow schema assigned,
+  //         [gate] (provider) contacts do not support VoIP calls ..
+  // [message] is the SIP reason phrase.
+  google.rpc.Status status = 21;
+
+  // Contact's extra variables metadata
+  map<string, string> var = 22;
+}
+
+// IM [ro]bot Identity
+message BotIdentity {
+  string id = 1; // im-contact.id.(UUID)
+  bool do_not_call = 2; // Phone Calls [NOT] allowed ( for this Bot / voip_flow_id != 0 ) ?
+  int64 voip_flow_id = 3; // Flow schema.(type:voice).id to handle incoming calls
+}
+
+// IM User Account Identity
+message UserIdentity {
+  // userinfo
+  string id = 1; // im-contact.id.(UUID)
+  string iss = 2; // Issuer of the Contact profile
+  string sub = 3; // Contact's subject identifier at the Issuer
+  string app = 4; // [VIA] client.(app).id
+  string type = 5; // Contact's prototype ; simplified issuer's code
+  // settings
+  bool do_not_call = 11; // Phone Calls [NOT] allowed ( by the end-User ) ?
+  bool push_originate = 12; // has VoIP PUSH device(-s) registered ?
+}
+
+// Webitel end-User Identity
+message WebitelIdentity {
+  // userinfo
+  string id = 1; // im-contact.id.(UUID)
+  int64 user_id = 2; // webitel [internal] user.id
+  int64 contact_id = 3; // webitel [internal] user.(contact).id
+
+  bool do_not_call = 11; // Phone Calls [NOT] allowed ?
+  bool push_originate = 12; // has [VoIP] PUSH device(-s) registered ?
+}
+
+//
+message ContactList {
+  // List of SIP Contact record(s)
+  repeated Contact data = 1;
+  // Number of the current dataset page.
+  int32 page = 2;
+  // Is there more results ?
+  // Is this a partial result ?
+  bool next = 3;
+}

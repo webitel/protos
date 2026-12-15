@@ -7,7 +7,7 @@
   "tags": [
     {
       "name": "Retrieval",
-      "description": "Retrieval serves read-only search and lookup over the knowledge base for\noperators (search/resolve/suggest) and bots (semantic_search/menu).\nAll endpoints return an empty list with HTTP 200 on no match, never an error."
+      "description": "Retrieval serves read-only search and lookup over the knowledge base for\nagents (search/resolve/suggest) and bots (semantic_search/menu).\nAll endpoints return an empty list with HTTP 200 on no match, never an error."
     },
     {
       "name": "Versions",
@@ -88,12 +88,16 @@
             "type": "string"
           },
           {
-            "name": "space_id",
-            "description": "Space to list within.",
+            "name": "space_ids",
+            "description": "Optional space filter, any of at most 100 spaces.",
             "in": "query",
             "required": false,
-            "type": "string",
-            "format": "int64"
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
           },
           {
             "name": "tags",
@@ -107,18 +111,21 @@
             "collectionFormat": "multi"
           },
           {
-            "name": "state",
-            "description": "Optional state filter.",
+            "name": "states",
+            "description": "Optional state filter, any of the states.",
             "in": "query",
             "required": false,
-            "type": "string",
-            "enum": [
-              "ARTICLE_STATE_UNSPECIFIED",
-              "DRAFT",
-              "ACTIVE",
-              "INACTIVE"
-            ],
-            "default": "ARTICLE_STATE_UNSPECIFIED"
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ARTICLE_STATE_UNSPECIFIED",
+                "DRAFT",
+                "ACTIVE",
+                "INACTIVE"
+              ]
+            },
+            "collectionFormat": "multi"
           },
           {
             "name": "type",
@@ -163,6 +170,25 @@
               "TAG_MATCH_ANY"
             ],
             "default": "TAG_MATCH_UNSPECIFIED"
+          },
+          {
+            "name": "team_id",
+            "description": "Agent team; its binding limits the spaces listed.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "languages",
+            "description": "Optional space language filter, at most 50 tags; matches the base\nlanguage of any of them.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -313,6 +339,14 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "team_id",
+            "description": "Agent team; its binding limits the spaces searched.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
           }
         ],
         "tags": [
@@ -356,7 +390,7 @@
     },
     "/v1/kb/articles/suggest": {
       "post": {
-        "summary": "Suggest runs hybrid retrieval with cross-encoder rerank for operator assist.",
+        "summary": "Suggest runs hybrid retrieval with cross-encoder rerank for agent assist.",
         "operationId": "Suggest",
         "responses": {
           "200": {
@@ -375,7 +409,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "SuggestRequest parameters for operator assist.",
+            "description": "SuggestRequest parameters for agent assist.",
             "in": "body",
             "required": true,
             "schema": {
@@ -744,6 +778,14 @@
               "type": "string"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "team_id",
+            "description": "Agent team; an article outside its binding is not found.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
           }
         ],
         "tags": [
@@ -1406,6 +1448,14 @@
               "type": "string"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "team_id",
+            "description": "Agent team; its binding limits the spaces listed.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
           }
         ],
         "tags": [
@@ -1653,6 +1703,14 @@
             "required": false,
             "type": "integer",
             "format": "int32"
+          },
+          {
+            "name": "size",
+            "description": "Maximum number of items, at most 100; 0 returns up to 100.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "tags": [
@@ -1734,6 +1792,14 @@
             "required": true,
             "type": "string",
             "format": "int64"
+          },
+          {
+            "name": "team_id",
+            "description": "Agent team; a space outside its binding returns no nodes.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
           }
         ],
         "tags": [
@@ -1777,7 +1843,7 @@
           "type": "string"
         }
       },
-      "additionalProperties": {}
+      "additionalProperties": true
     },
     "google.protobuf.NullValue": {
       "type": "string",
@@ -1877,6 +1943,11 @@
         "latest": {
           "$ref": "#/definitions/webitel.kb.ArticleVersion",
           "description": "Newest saved version, only when requested in fields."
+        },
+        "version_count": {
+          "type": "string",
+          "format": "int64",
+          "description": "Number of saved versions, only when requested in fields."
         },
         "created_at": {
           "type": "string",
@@ -2150,10 +2221,6 @@
         "snippet": {
           "type": "string",
           "description": "Quoted snippet supporting the answer."
-        },
-        "url": {
-          "type": "string",
-          "description": "Deep link to the source article."
         }
       },
       "description": "Citation is a structured source reference returned alongside retrieval\nresults; rendering is up to the consumer (chips, spoken, or suppressed)."
@@ -2441,7 +2508,7 @@
             "type": "string",
             "format": "int64"
           },
-          "description": "Team ids the space is bound to as default operator visibility;\nthe set replaces the current binding, empty removes it."
+          "description": "Team ids the space is bound to as default agent visibility;\nthe set replaces the current binding, empty removes it."
         },
         "state": {
           "$ref": "#/definitions/webitel.kb.SpaceState",
@@ -2482,6 +2549,11 @@
             "format": "int64"
           },
           "description": "Spaces the ids are expected in (RBAC scope)."
+        },
+        "team_id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Agent team; articles outside its binding are left out."
         }
       },
       "description": "ResolveRequest selects articles by id within the given spaces."
@@ -2641,11 +2713,16 @@
             "type": "object",
             "$ref": "#/definitions/general.Lookup"
           },
-          "description": "Teams the space is bound to as default operator visibility;\nempty when no binding is configured."
+          "description": "Teams the space is bound to as default agent visibility;\nempty when no binding is configured."
         },
         "state": {
           "$ref": "#/definitions/webitel.kb.SpaceState",
           "description": "Lifecycle state."
+        },
+        "failed_index_count": {
+          "type": "string",
+          "format": "int64",
+          "description": "Number of articles whose indexing failed, only when requested in fields."
         },
         "created_at": {
           "type": "string",
@@ -2714,14 +2791,14 @@
         "team_id": {
           "type": "string",
           "format": "int64",
-          "description": "Operator team id (team binding scope)."
+          "description": "Agent team id (team binding scope)."
         },
         "return_chunks": {
           "type": "boolean",
           "description": "When true return chunks instead of article summaries."
         }
       },
-      "description": "SuggestRequest parameters for operator assist."
+      "description": "SuggestRequest parameters for agent assist."
     },
     "webitel.kb.SuggestResponse": {
       "type": "object",
@@ -2809,7 +2886,7 @@
       "properties": {
         "notes": {
           "type": "string",
-          "description": "Optional notes for the new version, at most 50 characters."
+          "description": "Notes for the new version, at most 50 characters, not blank."
         }
       },
       "description": "RestoreVersionRequest selects a version to restore."

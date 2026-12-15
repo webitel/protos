@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package webitel.im.service.admin.v1;
+
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/webitel/im-account-service/proto/gen/im/service/admin/v1;adminpb";
+
+// VoIP / SIP calls configuration of the Application.
+//
+// When set, replaces the service base (config / env) settings as a whole:
+// settings are NOT merged, nothing is inherited from the base, so these
+// must be complete (proxy or ws_uri required), unless [disabled].
+// When unset, the base settings are used.
+// The resulting settings are issued to the external Contacts signed-in
+// VIA this Application as [webitel.im.service.auth.v1.VoipAccount].
+message VoipService {
+  // Calls disabled for this Application, regardless of the base settings.
+  // Other fields are ignored.
+  bool disabled = 1;
+
+  // SIP outbound proxy URI(s), in the order of preference.
+  // e.g.: "sip:sip.example.org:5061;transport=tls;lr"
+  repeated string proxy = 2;
+
+  // SIP registrar URI, if differs from the proxy.
+  // e.g.: "sip:example.org;transport=tls"
+  string registrar = 3;
+
+  // Registration expiration (seconds) requested by the client.
+  int32 expires = 4;
+
+  // SIP over WebSocket URI, for WebRTC clients.
+  // e.g.: "wss://sip.example.org/ws"
+  string ws_uri = 5;
+
+  // ICE (STUN/TURN) servers.
+  repeated VoipIceServer ice_servers = 6;
+
+  // Media (RTP) settings.
+  VoipMediaConfig media = 7;
+
+  // Video calls enabled.
+  google.protobuf.BoolValue video = 8;
+}
+
+// ICE (STUN/TURN) server configuration.
+message VoipIceServer {
+  // Server URL(s), e.g.:
+  // - stun:stun.example.org:3478
+  // - turn:turn.example.org:3478?transport=udp
+  // - turns:turn.example.org:5349?transport=tcp
+  repeated string urls = 1;
+
+  // TURN credentials.
+  oneof credentials {
+    // Static TURN credentials ; NOT recommended.
+    VoipIceStaticCredentials static = 2;
+    // TURN REST API shared secret (coturn: use-auth-secret / static-auth-secret).
+    // Temporary credentials are issued to each client:
+    //   username   = "{expires_at}:{auth_id}"
+    //   credential = base64(HMAC-SHA1(secret, username))
+    bytes secret = 3;
+  }
+
+  // Temporary credentials lifetime (seconds), when [secret] is used.
+  int32 ttl = 4;
+}
+
+// Static TURN credentials.
+message VoipIceStaticCredentials {
+  string username = 1;
+  string credential = 2;
+}
+
+// Media (RTP) settings.
+message VoipMediaConfig {
+  // SRTP usage policy.
+  VoipSRTPMode srtp = 1;
+
+  // SRTP keying method(s), in the order of preference.
+  repeated VoipSRTPKeying keying = 2;
+
+  // Audio/video codec(s) names, in the order of preference.
+  // e.g.: ["opus", "G722", "PCMA", "PCMU"]
+  repeated string codecs = 3;
+}
+
+// SRTP usage policy.
+enum VoipSRTPMode {
+  // Not specified ; client default.
+  VOIP_SRTP_MODE_UNSPECIFIED = 0;
+  // Plain RTP only.
+  VOIP_SRTP_MODE_DISABLED = 1;
+  // SRTP offered, plain RTP accepted.
+  VOIP_SRTP_MODE_OPTIONAL = 2;
+  // SRTP required.
+  VOIP_SRTP_MODE_MANDATORY = 3;
+}
+
+// SRTP keying method.
+enum VoipSRTPKeying {
+  // Not specified.
+  VOIP_SRTP_KEYING_UNSPECIFIED = 0;
+  // SDP Security Descriptions (RFC 4568) ; requires TLS signaling.
+  VOIP_SRTP_KEYING_SDES = 1;
+  // DTLS-SRTP (RFC 5764).
+  VOIP_SRTP_KEYING_DTLS = 2;
+}
