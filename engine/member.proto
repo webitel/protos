@@ -50,6 +50,10 @@ service MemberService {
   rpc ReadMember(ReadMemberRequest) returns (MemberInQueue) {
     option (google.api.http) = {get: "/call_center/queues/{queue_id}/members/{id}"};
   }
+  // List of a member's communications
+  rpc SearchMemberCommunication(SearchMemberCommunicationRequest) returns (ListOfMemberCommunication) {
+    option (google.api.http) = {get: "/call_center/queues/{queue_id}/members/{member_id}/communications"};
+  }
   // UpdateMember
   rpc UpdateMember(UpdateMemberRequest) returns (MemberInQueue) {
     option (google.api.http) = {
@@ -99,11 +103,6 @@ service MemberService {
   // Can be used to preview the impact of a reset request.
   rpc ResetMembersCount(ResetMembersCountRequest) returns (ResetMembersCountResponse) {
     option (google.api.http) = {get: "/call_center/queues/{queue_id}/members/reset/count"};
-  }
-
-  // SearchMemberAttempts
-  rpc SearchMemberAttempts(SearchMemberAttemptsRequest) returns (ListMemberAttempt) {
-    option (google.api.http) = {get: "/call_center/queues/{queue_id}/members/{member_id}/attempts"};
   }
 
   // SearchAttempts
@@ -158,6 +157,13 @@ service MemberService {
       body: "*"
     };
   }
+
+  rpc TransferAttempt(TransferAttemptRequest) returns (TransferAttemptResponse) {
+    option (google.api.http) = {
+      patch: "/call_center/queues/attempts/{attempt_id}/transfer"
+      body: "*"
+    };
+  }
 }
 
 message AssignAttemptRequest {
@@ -166,6 +172,14 @@ message AssignAttemptRequest {
 }
 
 message AssignAttemptResponse {}
+
+message TransferAttemptRequest {
+  int64 attempt_id = 1;
+  int64 agent_id = 2; // Exactly one of agent_id or queue_id must be set.
+  int64 queue_id = 3;
+}
+
+message TransferAttemptResponse {}
 
 message AttemptRenewalResultRequest {
   int64 attempt_id = 1;
@@ -294,6 +308,7 @@ message AttemptHistory {
   string amd_result = 25;
   int32 attempts = 26;
   repeated Lookup offered_agents = 27;
+  int64 duration = 28;
 }
 
 message Attempt {
@@ -503,16 +518,6 @@ message ResetMembersCountResponse {
   int64 count = 1;
 }
 
-message ListMemberAttempt {
-  bool next = 1;
-  repeated MemberAttempt items = 2;
-}
-
-message SearchMemberAttemptsRequest {
-  int64 member_id = 1;
-  int64 queue_id = 2;
-  int64 domain_id = 3;
-}
 
 message MemberAttempt {
   int64 id = 1;
@@ -588,6 +593,20 @@ message ReadMemberRequest {
   int64 id = 1;
   int64 queue_id = 2;
   int64 domain_id = 3;
+}
+
+message SearchMemberCommunicationRequest {
+  int64 queue_id = 1;
+  int64 member_id = 2;
+  int32 page = 3;
+  int32 size = 4;
+  string sort = 5;
+  repeated string fields = 6;
+}
+
+message ListOfMemberCommunication {
+  bool next = 1;
+  repeated MemberCommunication items = 2;
 }
 
 message CreateMemberBulkRequest {

@@ -5,6 +5,7 @@ package webitel.im.api.gateway.v1;
 // Import for HTTP annotations
 import "google/api/annotations.proto";
 import "api/gateway/v1/via.proto";
+import "buf/validate/validate.proto";
 
 // Use a descriptive alias for the Go package to avoid naming collisions
 option go_package = "github.com/webitel/im-gateway-service/gen/api/gateway/v1;gateway";
@@ -15,7 +16,7 @@ service Contacts {
   // Search retrieves a paginated list of contacts based on filters and search queries.
   rpc Search(SearchContactRequest) returns (ContactList) {
     option (google.api.http) = {
-      get: "/v1/contacts"
+      get: "/im/v1/contacts"
     };
   }
 
@@ -57,6 +58,8 @@ message SearchContactRequest {
   repeated string subjects = 10;
 
   optional bool only_bots = 11;
+  // Filter by contact IDs.
+  repeated string ids = 12 [(buf.validate.field).repeated.items.string.uuid = true];
 }
 
 message CreateContactRequest {
@@ -74,6 +77,8 @@ message CreateContactRequest {
   string subject = 7;
   int32 domain_id = 8;
   bool is_bot = 9;
+  // Phone number in E.164 format (e.g. +380671234567). Optional.
+  string phone = 10;
 }
 
 // SearchList represents a paginated collection of Contact entities.
@@ -122,4 +127,10 @@ string sub = 9;
 bool is_bot = 10;
 
 repeated webitel.im.api.gateway.v1.Via vias = 11;
+
+// Unique contact identifier.
+string id = 12;
+
+// Phone number in E.164 format (e.g. +380671234567). Empty if unknown.
+string phone = 13;
 }

@@ -79,6 +79,15 @@ message ServerEvent {
 
     // A message's content was edited by its author and must be replaced.
     MessageEditedEvent message_edited_event = 14;
+
+    // A member joined or left the thread.
+    MemberChangedEvent member_changed_event = 15;
+
+    // Some events for this connection were dropped: catch up via GetUpdates.
+    ResyncEvent resync_event = 16;
+
+    // The recipient's own tags on a thread changed.
+    ThreadTagsChangedEvent thread_tags_changed_event = 17;
   }
 }
 
@@ -108,6 +117,12 @@ message MessageReactionEvent {
   // the reactor's own devices can reconcile an optimistic update. Empty when
   // the reaction did not originate from a client that supplied one.
   string send_id = 7;
+
+  reserved 8;
+  reserved "update_seq";
+
+  // The recipient's GetUpdates cursor after this change; save the latest one received.
+  string updates_cursor = 9;
 }
 
 // TypingEvent is an ephemeral, real-time "…is typing" indicator.
@@ -172,6 +187,19 @@ message MessageEditedEvent {
   // GetMessageRevisions reports for it, so 2 right after the first edit
   // (version 1 is the original text). Clients order concurrent edits by it.
   int32 version = 8;
+
+  reserved 9;
+  reserved "update_seq";
+
+  // The recipient's GetUpdates cursor after this change; save the latest one received.
+  string updates_cursor = 10;
+
+  // Per-thread seq of the edited message, the same value it was sent with; an
+  // edit never changes it. 0 means unknown: keep the seq already held.
+  int64 seq = 11;
+
+  // Conversation the message belongs to. Empty for messages outside any conversation.
+  string conversation_id = 12;
 }
 
 // MessageDeletedEvent notifies thread participants that a message was deleted
@@ -188,6 +216,49 @@ message MessageDeletedEvent {
 
   // Unix time in milliseconds when the message was deleted.
   int64 deleted_at = 4;
+
+  reserved 5;
+  reserved "update_seq";
+
+  // The recipient's GetUpdates cursor after this change; save the latest one received.
+  string updates_cursor = 6;
+
+  // Set when the message was replaced by its retry (a failed send re-sent with
+  // retry_of): the id of the new message. Clients drop the bubble without a
+  // "deleted" tombstone; the new message arrives as its own event.
+  string replaced_by = 7;
+}
+
+// MemberChangedEvent tells every participant a member joined or left;
+// who/why is in the accompanying system message.
+message MemberChangedEvent {
+  // Thread the member joined or left.
+  string thread_id = 1;
+
+  // Contact that joined or left.
+  string contact_id = 2;
+
+  // Action: "joined" or "left".
+  string action = 3;
+
+  reserved 4;
+  reserved "update_seq";
+
+  // The recipient's GetUpdates cursor after this change; save the latest one received.
+  string updates_cursor = 5;
+}
+
+// ThreadTagsChangedEvent tells the tag owner's sessions that their tags on a thread
+// changed; sent to the owner only.
+message ThreadTagsChangedEvent {
+  // Thread whose tags changed.
+  string thread_id = 1;
+
+  // The owner's current tags on the thread; replace the cached ones.
+  repeated string tags = 2;
+
+  // The recipient's GetUpdates cursor after this change; save the latest one received.
+  string updates_cursor = 3;
 }
 
 //------------------------------------------------------------------------------
@@ -221,11 +292,11 @@ message MessageStatusEvent {
   // Thread the messages belong to.
   string thread_id = 1;
 
-  // Recipient contact id whose statuses changed.
-  string member_id = 2;
+  reserved 2, 3, 6, 8;
+  reserved "member_id", "message_ids", "up_to_message_id";
 
-  // Messages whose status changed for the recipient.
-  repeated string message_ids = 3;
+  // The member whose statuses changed, in the same shape as a message sender.
+  Peer member = 11;
 
   // The new delivery state.
   MessageDeliveryStatus status = 4;
@@ -233,20 +304,33 @@ message MessageStatusEvent {
   // Confirmation source: ws|push|provider|bot.
   string via = 5;
 
-  // JSON-encoded provider error details for FAILED.
-  string error = 6;
-
   // Unix time in milliseconds when the status changed.
   int64 occurred_at = 7;
 
-  // Read/delivered-up-to watermark: the highest message id covered by this
-  // status change. A client advances its local peer-horizon in O(1) from this
-  // instead of iterating message_ids (which stays populated for older clients).
-  string up_to_message_id = 8;
-
-  // Same watermark expressed as the per-thread seq (preferred): the client
-  // advances its local peer-horizon to this integer.
+  // Delivered/read up to this per-thread message seq (inclusive).
   int64 up_to_seq = 9;
+
+  // The recipients' GetUpdates cursor after this change.
+  string updates_cursor = 10;
+
+  // Why delivery failed; set for FAILED only.
+  MessageStatusError error = 12;
+
+  // The message that could not be delivered; set for FAILED only (delivered/read use up_to_seq).
+  string message_id = 13;
+
+  // The reader's unread messages in the thread after this read; set for READ only.
+  // Every device of the reader sets its badge to this value.
+  optional int64 unread_count = 14;
+}
+
+// MessageStatusError is a delivery failure. code is normalized: file_too_large,
+// file_unavailable, unsupported_media, recipient_unavailable, channel_unavailable
+// or send_failed; treat any other value as send_failed. message is the
+// provider's detail for logs, not for display.
+message MessageStatusError {
+  string code = 1;
+  string message = 2;
 }
 
 //------------------------------------------------------------------------------
@@ -267,6 +351,9 @@ message ConnectedEvent {
 
   // Current server version. Useful for feature detection and troubleshooting.
   string server_version = 3;
+
+  // The user's GetUpdates cursor now: equal to the saved one means nothing was missed.
+  string updates_cursor = 4;
 }
 
 
@@ -296,6 +383,12 @@ message NewMessageEvent {
       description: "Message delivered via the stream",
     }
   ];
+
+  reserved 3;
+  reserved "update_seq";
+
+  // The recipient's GetUpdates cursor after this change; save the latest one received.
+  string updates_cursor = 4;
 }
 
 message ThreadMessage {
@@ -316,6 +409,12 @@ message ThreadMessage {
     QuotedMessage reply_to = 11;
 
     ForwardOrigin forward_origin = 12;
+
+    // Per-thread message seq: compare with read_up_to_seq / delivered_up_to_seq for status ticks.
+    int64 seq = 13;
+
+    // Conversation the message belongs to. Empty for messages outside any conversation.
+    string conversation_id = 14;
 }
 
 message QuotedMessage {
@@ -434,6 +533,13 @@ message ErrorEvent {
       description: "Additional structured error details"
     }
   ];
+}
+
+// ResyncEvent means the server dropped events for this connection (slow consumer);
+// the client calls GetUpdates with this cursor.
+message ResyncEvent {
+  // GetUpdates cursor of the first dropped change.
+  string cursor = 1;
 }
 
 // PingEvent is used to verify the connection is still active.
