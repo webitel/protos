@@ -31082,7 +31082,7 @@
           },
           {
             "type": "string",
-            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"",
+            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nSupported keys include \"created_at\", \"updated_at\", \"subject\", \"name\"\n(the other participant's display name as seen by the caller; bots sort\nlast), \"joined_at\" (the caller's join time; threads without it sort last),\n\"channel_name\" and \"queue_name\".",
             "name": "sort",
             "in": "query"
           },
@@ -31145,6 +31145,17 @@
             "type": "boolean",
             "description": "Return only threads the caller received from a contact center queue and\nstill works on: the caller's membership carries a queue. Internal chats\nand threads whose task has ended (the agent was removed) are excluded.\nIgnored when false.",
             "name": "queued",
+            "in": "query"
+          },
+          {
+            "enum": [
+              "THREAD_SEARCH_QUERY_SCOPE_ALL",
+              "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+            ],
+            "type": "string",
+            "default": "THREAD_SEARCH_QUERY_SCOPE_ALL",
+            "description": "Scope of the free-text query q. Default ALL keeps the existing behavior.\nCOUNTERPARTS matches q only against the other participants' display names\nas seen by the caller. Ignored when q is empty.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+            "name": "q_scope",
             "in": "query"
           }
         ],
@@ -76316,6 +76327,15 @@
           "description": "Unique thread identifier.",
           "type": "string"
         },
+        "joined_at": {
+          "description": "The caller's join time of the thread (Unix time, milliseconds): when the\ncaller's current membership started. 0 when the caller is not a member\n(e.g. a search by a caller with the \"im_read_all\" permission).\nSearch sorts by it with \"joined_at\" / \"-joined_at\".",
+          "type": "string",
+          "format": "int64"
+        },
+        "last_content_msg": {
+          "description": "Last content message of the thread: the last message that is not a system\none. last_msg semantics are unchanged (it may be a system message).\nUnset when the thread has no content messages.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage"
+        },
         "last_msg": {
           "description": "Last message of the linked thread.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage"
@@ -76744,6 +76764,15 @@
           "type": "string"
         }
       }
+    },
+    "webitel.im.api.gateway.v1.ThreadSearchQueryScope": {
+      "description": "ThreadSearchQueryScope selects which thread members the free-text query q is matched against.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+      "type": "string",
+      "default": "THREAD_SEARCH_QUERY_SCOPE_ALL",
+      "enum": [
+        "THREAD_SEARCH_QUERY_SCOPE_ALL",
+        "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+      ]
     },
     "webitel.im.api.gateway.v1.ThreadSettings": {
       "description": "ThreadDirectSettings defines settings\nspecific to direct (one-to-one) threads.",
