@@ -29730,6 +29730,41 @@
         }
       }
     },
+    "/im/v1/account/link": {
+      "post": {
+        "description": "Called once the guest of the widget logs in on the customer site.\n[X-Webitel-Access] ; REQUIRED. Customer JWT (target Contact).\n[X-Webitel-Client] ; REQUIRED. Application (Client) ID.\n[X-Webitel-Device] ; REQUIRED. Device ID.",
+        "tags": [
+          "webitel.im.api.gateway.v1.Account"
+        ],
+        "summary": "Link anonymous (guest) identity to the authenticated (JWT) Contact.",
+        "operationId": "Account_LinkIdentity",
+        "parameters": [
+          {
+            "description": "Link anonymous (guest) identity request.",
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.LinkIdentityRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.LinkIdentityResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
     "/im/v1/auth/device": {
       "post": {
         "tags": [
@@ -31104,6 +31139,12 @@
             "type": "string",
             "description": "Sort value of that thread as returned in next_cursor. Unset when the\nthread had no value for the sort field (e.g. no queue).",
             "name": "cursor.value",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "description": "Return only threads the caller received from a contact center queue and\nstill works on: the caller's membership carries a queue. Internal chats\nand threads whose task has ended (the agent was removed) are excluded.\nIgnored when false.",
+            "name": "queued",
             "in": "query"
           }
         ],
@@ -48133,8 +48174,8 @@
                         "$ref": "#/definitions/wfmAgentScheduleShiftPause"
                       }
                     },
-                    "planner_run_id": {
-                      "description": "Set by the server for a planner's shift: the planning run that wrote it.",
+                    "planning_job_id": {
+                      "description": "Set by the server for a planner's shift: the planning job that wrote it.",
                       "type": "string",
                       "format": "int64"
                     },
@@ -49364,6 +49405,33 @@
             "collectionFormat": "multi",
             "name": "fields",
             "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "description": "Filters combine with each other and with q.",
+            "name": "team_id",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "enum": [
+                "WORKING_SCHEDULE_STATE_UNSPECIFIED",
+                "WORKING_SCHEDULE_STATE_DRAFT",
+                "WORKING_SCHEDULE_STATE_PENDING",
+                "WORKING_SCHEDULE_STATE_ACTIVE",
+                "WORKING_SCHEDULE_STATE_ARCHIVED"
+              ],
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "name": "state",
+            "in": "query"
           }
         ],
         "responses": {
@@ -49435,10 +49503,11 @@
         }
       },
       "delete": {
+        "description": "Refusals: storage.working_schedule.active - an active or pending schedule, until its state\nchanges; storage.working_schedule.archived - an archived schedule is read only.",
         "tags": [
           "WorkingScheduleService"
         ],
-        "summary": "Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule\nrefuses with storage.working_schedule.active until its state changes.",
+        "summary": "Deletes a draft schedule with its shifts, pauses and skills; absences stay.",
         "operationId": "WorkingScheduleService_DeleteWorkingSchedule",
         "parameters": [
           {
@@ -49500,15 +49569,13 @@
             }
           }
         }
-      }
-    },
-    "/wfm/lookups/working_schedules/{id}/agents/{agent_id}": {
+      },
       "delete": {
         "tags": [
           "WorkingScheduleService"
         ],
-        "summary": "Removes an agent with their shifts in this schedule; absences stay.",
-        "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgent",
+        "summary": "Removes agents with their shifts in this schedule; absences stay.",
+        "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgents",
         "parameters": [
           {
             "type": "string",
@@ -49518,18 +49585,21 @@
             "required": true
           },
           {
-            "type": "string",
-            "format": "int64",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
             "name": "agent_id",
-            "in": "path",
-            "required": true
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/wfmUpdateWorkingScheduleRemoveAgentResponse"
+              "$ref": "#/definitions/wfmUpdateWorkingScheduleRemoveAgentsResponse"
             }
           }
         }
@@ -49613,6 +49683,69 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/wfmReadWorkingScheduleForecastResponse"
+            }
+          }
+        }
+      }
+    },
+    "/wfm/lookups/working_schedules/{id}/plan": {
+      "post": {
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Queues planning and returns the job; writes refuse with storage.working_schedule.planning\nuntil it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,\nno_working_conditions; service.working_schedule.empty_forecast_calculation.",
+        "operationId": "WorkingScheduleService_PlanWorkingSchedule",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "etag": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmPlanWorkingScheduleResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Cancels the queued or running job. Refusals: storage.job.finished.",
+        "operationId": "WorkingScheduleService_CancelWorkingSchedulePlanning",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmCancelWorkingSchedulePlanningResponse"
             }
           }
         }
@@ -49765,7 +49898,7 @@
                       "format": "int64"
                     },
                     "etag": {
-                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
+                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
                       "type": "string"
                     },
                     "extra_skills": {
@@ -49775,6 +49908,12 @@
                         "type": "object",
                         "$ref": "#/definitions/wfmLookupEntity"
                       }
+                    },
+                    "has_shifts": {
+                      "type": "boolean"
+                    },
+                    "last_planning": {
+                      "$ref": "#/definitions/wfmPlanningJob"
                     },
                     "name": {
                       "type": "string"
@@ -71219,6 +71358,10 @@
       "type": "object",
       "title": "InputStatusCondition message for inputting status condition data",
       "properties": {
+        "archived": {
+          "type": "boolean",
+          "title": "Archived status condition"
+        },
         "description": {
           "type": "string",
           "title": "Description of the status condition"
@@ -71966,6 +72109,10 @@
       "type": "object",
       "title": "StatusCondition message represents a status entity with metadata",
       "properties": {
+        "archived": {
+          "type": "boolean",
+          "title": "Archived status condition"
+        },
         "created_at": {
           "type": "string",
           "format": "int64",
@@ -74740,6 +74887,10 @@
           "description": "Arbitrary message metadata.\nCan contain structured data depending on message type.",
           "type": "object"
         },
+        "origin_thread_id": {
+          "description": "Thread the message was originally posted in, when it differs from\nthread_id: the message comes from an earlier conversation merged into\nthis thread after the guest logged in. Empty otherwise.",
+          "type": "string"
+        },
         "reacted_metadata": {
           "description": "Metadata for button reaction for interactive message.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.InteractiveCallback"
@@ -75237,6 +75388,46 @@
         "section": {
           "description": "The header text for this section. Must be concise and descriptive.",
           "type": "string"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.LinkIdentityRequest": {
+      "description": "Link anonymous (guest) identity request.",
+      "type": "object",
+      "properties": {
+        "guest_access_token": {
+          "description": "REQUIRED. Access token of the anonymous (guest) Authorization (source).\nOPTIONAL on retry of a pending link ( state ).",
+          "type": "string"
+        },
+        "state": {
+          "description": "OPTIONAL. Opaque state of a pending link to retry (complete).",
+          "type": "string"
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.LinkIdentityResponse": {
+      "description": "Link anonymous (guest) identity result.",
+      "type": "object",
+      "properties": {
+        "already_linked": {
+          "description": "The source was already linked to the target before this request.",
+          "type": "boolean"
+        },
+        "authorization": {
+          "description": "Authorization (Session) of the target (JWT) Contact.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.Authorization"
+        },
+        "pending": {
+          "description": "The link is recorded but the hand-over is not completed yet.\nRetry the request later to complete.",
+          "type": "boolean"
+        },
+        "source": {
+          "description": "Guest (source) Contact that was linked.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.AuthContact"
+        },
+        "target": {
+          "description": "Authenticated (target) Contact linked to.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.AuthContact"
         }
       }
     },
@@ -82331,8 +82522,8 @@
             "$ref": "#/definitions/wfmAgentScheduleShiftPause"
           }
         },
-        "planner_run_id": {
-          "description": "Set by the server for a planner's shift: the planning run that wrote it.",
+        "planning_job_id": {
+          "description": "Set by the server for a planner's shift: the planning job that wrote it.",
           "type": "string",
           "format": "int64"
         },
@@ -82466,6 +82657,14 @@
         "start": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "wfmCancelWorkingSchedulePlanningResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
         }
       }
     },
@@ -82918,6 +83117,14 @@
         }
       }
     },
+    "wfmPlanWorkingScheduleResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
+        }
+      }
+    },
     "wfmPlannedDay": {
       "type": "object",
       "properties": {
@@ -82945,6 +83152,45 @@
           "format": "int64"
         }
       }
+    },
+    "wfmPlanningJob": {
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "created_by": {
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "error_id": {
+          "description": "Of a failed job: service.job.timeout, service.planning.forecast_procedure,\nservice.planning.forecast_format or service.job.failed.",
+          "type": "string"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "state": {
+          "$ref": "#/definitions/wfmPlanningJobState"
+        }
+      }
+    },
+    "wfmPlanningJobState": {
+      "type": "string",
+      "default": "PLANNING_JOB_STATE_UNSPECIFIED",
+      "enum": [
+        "PLANNING_JOB_STATE_UNSPECIFIED",
+        "PLANNING_JOB_STATE_QUEUED",
+        "PLANNING_JOB_STATE_RUNNING",
+        "PLANNING_JOB_STATE_DONE",
+        "PLANNING_JOB_STATE_FAILED",
+        "PLANNING_JOB_STATE_CANCELED"
+      ]
     },
     "wfmReadAgentAbsenceResponse": {
       "type": "object",
@@ -83374,14 +83620,8 @@
         }
       }
     },
-    "wfmUpdateWorkingScheduleRemoveAgentResponse": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
+    "wfmUpdateWorkingScheduleRemoveAgentsResponse": {
+      "type": "object"
     },
     "wfmUpdateWorkingScheduleResponse": {
       "type": "object",
@@ -83407,7 +83647,7 @@
     "wfmViolation": {
       "description": "A WFM error has the body {\"id\", \"code\", \"status\", \"detail\"}. Errors are told apart by id, not\nby HTTP status: 400 is both a validation error and a business refusal, 409 both a version\nconflict and a duplicate. detail is a fallback text for people; a refusal with violations\nputs JSON there instead: {\"text\": \"...\", \"violations\": [Violation, ...]}, with the field names\nof this API.\n\nCommon to every WFM method: interceptor.validate (400) - an invalid request;\ninterceptor.auth.license and interceptor.auth.permission (403) - no WFM license or no right on\nthe object class; service.agent.access (403) - no access to the agent, never 404;\ndbsql.query.no_rows (404) - the record is gone; storage.working_schedule.archived (400) - a\nwrite to an archived schedule, which is read-only. After a version conflict (409) the record\nhas to be read again.",
       "type": "object",
-      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date",
+      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date\n  storage.working_schedule.no_working_conditions - the agent has no working conditions; no date",
       "properties": {
         "agent": {
           "description": "Absent when the rule is about the schedule as a whole.",
@@ -83542,7 +83782,7 @@
           "format": "int64"
         },
         "etag": {
-          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
+          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
           "type": "string"
         },
         "extra_skills": {
@@ -83553,9 +83793,15 @@
             "$ref": "#/definitions/wfmLookupEntity"
           }
         },
+        "has_shifts": {
+          "type": "boolean"
+        },
         "id": {
           "type": "string",
           "format": "int64"
+        },
+        "last_planning": {
+          "$ref": "#/definitions/wfmPlanningJob"
         },
         "name": {
           "type": "string"
@@ -84025,6 +84271,10 @@
     {
       "description": "Updates serves catch-up across all of the caller's threads.",
       "name": "webitel.im.service.thread.v1.Updates"
+    },
+    {
+      "description": "VoIP Identity service",
+      "name": "webitel.im.service.voip.v1.Identity"
     },
     {
       "description": "Retrieval serves read-only search and lookup over the knowledge base for\nagents (search/resolve/suggest) and bots (semantic_search/menu).\nAll endpoints return an empty list with HTTP 200 on no match, never an error.",

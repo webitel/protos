@@ -465,10 +465,10 @@
                       "$ref": "#/definitions/wfmShiftSource",
                       "description": "Set by the server."
                     },
-                    "planner_run_id": {
+                    "planning_job_id": {
                       "type": "string",
                       "format": "int64",
-                      "description": "Set by the server for a planner's shift: the planning run that wrote it."
+                      "description": "Set by the server for a planner's shift: the planning job that wrote it."
                     }
                   },
                   "description": "The shift with its id and the etag from a read. start_at, end_at, pauses and skills are\nwritten; the server sets the rest.",
@@ -1702,6 +1702,35 @@
               "type": "string"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "team_id",
+            "description": "Filters combine with each other and with q.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "WORKING_SCHEDULE_STATE_UNSPECIFIED",
+                "WORKING_SCHEDULE_STATE_DRAFT",
+                "WORKING_SCHEDULE_STATE_PENDING",
+                "WORKING_SCHEDULE_STATE_ACTIVE",
+                "WORKING_SCHEDULE_STATE_ARCHIVED"
+              ]
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -1769,7 +1798,8 @@
         ]
       },
       "delete": {
-        "summary": "Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule\nrefuses with storage.working_schedule.active until its state changes.",
+        "summary": "Deletes a draft schedule with its shifts, pauses and skills; absences stay.",
+        "description": "Refusals: storage.working_schedule.active - an active or pending schedule, until its state\nchanges; storage.working_schedule.archived - an archived schedule is read only.",
         "operationId": "WorkingScheduleService_DeleteWorkingSchedule",
         "responses": {
           "200": {
@@ -1794,6 +1824,41 @@
       }
     },
     "/wfm/lookups/working_schedules/{id}/agents": {
+      "delete": {
+        "summary": "Removes agents with their shifts in this schedule; absences stay.",
+        "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgents",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmUpdateWorkingScheduleRemoveAgentsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "agent_id",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "WorkingScheduleService"
+        ]
+      },
       "post": {
         "summary": "Adds agents from any team, each once: an agent already in the schedule is skipped. The\nresponse lists the added ones, with names.",
         "operationId": "WorkingScheduleService_UpdateWorkingScheduleAddAgents",
@@ -1829,39 +1894,6 @@
                 }
               }
             }
-          }
-        ],
-        "tags": [
-          "WorkingScheduleService"
-        ]
-      }
-    },
-    "/wfm/lookups/working_schedules/{id}/agents/{agent_id}": {
-      "delete": {
-        "summary": "Removes an agent with their shifts in this schedule; absences stay.",
-        "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgent",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/wfmUpdateWorkingScheduleRemoveAgentResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "agent_id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "int64"
           }
         ],
         "tags": [
@@ -1947,6 +1979,69 @@
             "required": false,
             "type": "string",
             "format": "int64"
+          }
+        ],
+        "tags": [
+          "WorkingScheduleService"
+        ]
+      }
+    },
+    "/wfm/lookups/working_schedules/{id}/plan": {
+      "delete": {
+        "summary": "Cancels the queued or running job. Refusals: storage.job.finished.",
+        "operationId": "WorkingScheduleService_CancelWorkingSchedulePlanning",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmCancelWorkingSchedulePlanningResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "WorkingScheduleService"
+        ]
+      },
+      "post": {
+        "summary": "Queues planning and returns the job; writes refuse with storage.working_schedule.planning\nuntil it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,\nno_working_conditions; service.working_schedule.empty_forecast_calculation.",
+        "operationId": "WorkingScheduleService_PlanWorkingSchedule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmPlanWorkingScheduleResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "etag": {
+                  "type": "string"
+                }
+              }
+            }
           }
         ],
         "tags": [
@@ -2148,7 +2243,13 @@
                     },
                     "etag": {
                       "type": "string",
-                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since."
+                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since."
+                    },
+                    "last_planning": {
+                      "$ref": "#/definitions/wfmPlanningJob"
+                    },
+                    "has_shifts": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -2331,10 +2432,10 @@
           "$ref": "#/definitions/wfmShiftSource",
           "description": "Set by the server."
         },
-        "planner_run_id": {
+        "planning_job_id": {
           "type": "string",
           "format": "int64",
-          "description": "Set by the server for a planner's shift: the planning run that wrote it."
+          "description": "Set by the server for a planner's shift: the planning job that wrote it."
         }
       }
     },
@@ -2438,6 +2539,14 @@
         "end": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "wfmCancelWorkingSchedulePlanningResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
         }
       }
     },
@@ -2890,6 +2999,14 @@
         }
       }
     },
+    "wfmPlanWorkingScheduleResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
+        }
+      }
+    },
     "wfmPlannedDay": {
       "type": "object",
       "properties": {
@@ -2917,6 +3034,45 @@
           "format": "int32"
         }
       }
+    },
+    "wfmPlanningJob": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "state": {
+          "$ref": "#/definitions/wfmPlanningJobState"
+        },
+        "created_by": {
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "error_id": {
+          "type": "string",
+          "description": "Of a failed job: service.job.timeout, service.planning.forecast_procedure,\nservice.planning.forecast_format or service.job.failed."
+        }
+      }
+    },
+    "wfmPlanningJobState": {
+      "type": "string",
+      "enum": [
+        "PLANNING_JOB_STATE_UNSPECIFIED",
+        "PLANNING_JOB_STATE_QUEUED",
+        "PLANNING_JOB_STATE_RUNNING",
+        "PLANNING_JOB_STATE_DONE",
+        "PLANNING_JOB_STATE_FAILED",
+        "PLANNING_JOB_STATE_CANCELED"
+      ],
+      "default": "PLANNING_JOB_STATE_UNSPECIFIED"
     },
     "wfmReadAgentAbsenceResponse": {
       "type": "object",
@@ -3333,14 +3489,8 @@
         }
       }
     },
-    "wfmUpdateWorkingScheduleRemoveAgentResponse": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
+    "wfmUpdateWorkingScheduleRemoveAgentsResponse": {
+      "type": "object"
     },
     "wfmUpdateWorkingScheduleResponse": {
       "type": "object",
@@ -3399,7 +3549,7 @@
         }
       },
       "description": "A WFM error has the body {\"id\", \"code\", \"status\", \"detail\"}. Errors are told apart by id, not\nby HTTP status: 400 is both a validation error and a business refusal, 409 both a version\nconflict and a duplicate. detail is a fallback text for people; a refusal with violations\nputs JSON there instead: {\"text\": \"...\", \"violations\": [Violation, ...]}, with the field names\nof this API.\n\nCommon to every WFM method: interceptor.validate (400) - an invalid request;\ninterceptor.auth.license and interceptor.auth.permission (403) - no WFM license or no right on\nthe object class; service.agent.access (403) - no access to the agent, never 404;\ndbsql.query.no_rows (404) - the record is gone; storage.working_schedule.archived (400) - a\nwrite to an archived schedule, which is read-only. After a version conflict (409) the record\nhas to be read again.",
-      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date"
+      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date\n  storage.working_schedule.no_working_conditions - the agent has no working conditions; no date"
     },
     "wfmWorkingCondition": {
       "type": "object",
@@ -3545,7 +3695,13 @@
         },
         "etag": {
           "type": "string",
-          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since."
+          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since."
+        },
+        "last_planning": {
+          "$ref": "#/definitions/wfmPlanningJob"
+        },
+        "has_shifts": {
+          "type": "boolean"
         }
       }
     },
