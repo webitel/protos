@@ -1,0 +1,207 @@
+syntax = "proto3";
+
+package webitel.audit.v1;
+
+option go_package = "github.com/webitel/webitel-audit/gen/go/audit/v1;auditv1";
+
+import "buf/validate/validate.proto";
+import "general.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "proto/webitel/option.proto";
+import "webitel/audit/v1/scorecard.proto";
+
+// PlanService manages audit plans: rules that pick finished interactions and assign their evaluation to evaluators.
+service PlanService {
+  option (option.objclass) = "cc_audit_plan";
+  option (option.additional_license) = "QUALITY_AUDITOR";
+
+  rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse) {
+    option (google.api.http) = {
+      post: "/v1/audit/plans"
+      body: "plan"
+    };
+    option (option.access) = ACTION_CREATE;
+  }
+
+  rpc SearchPlans(SearchPlansRequest) returns (SearchPlansResponse) {
+    option (google.api.http) = {
+      get: "/v1/audit/plans"
+    };
+    option (option.access) = ACTION_READ;
+  }
+
+  rpc ReadPlan(ReadPlanRequest) returns (ReadPlanResponse) {
+    option (google.api.http) = {
+      get: "/v1/audit/plans/{id}"
+    };
+    option (option.access) = ACTION_READ;
+  }
+
+  // UpdatePlan changes the fields listed in update_mask.
+  rpc UpdatePlan(UpdatePlanRequest) returns (UpdatePlanResponse) {
+    option (google.api.http) = {
+      patch: "/v1/audit/plans/{id}"
+      body: "plan"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // DeletePlan deletes the plan permanently.
+  rpc DeletePlan(DeletePlanRequest) returns (DeletePlanResponse) {
+    option (google.api.http) = {
+      delete: "/v1/audit/plans/{id}"
+    };
+    option (option.access) = ACTION_DELETE;
+  }
+}
+
+enum DueUnit {
+  DUE_UNIT_UNSPECIFIED = 0;
+  DUE_UNIT_HOUR = 1;
+  DUE_UNIT_DAY = 2;
+}
+
+message Plan {
+  // Output only.
+  int64 id = 1;
+  // Output only. Unix ms.
+  int64 created_at = 2;
+  // Output only.
+  general.Lookup created_by = 3;
+  // Output only. Unix ms.
+  int64 updated_at = 4;
+  // Output only.
+  general.Lookup updated_by = 5;
+
+  // 3 to 256 characters, unique in the domain.
+  string name = 6 [
+    (buf.validate.field).string = {min_len: 3, max_len: 256},
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  string description = 7 [(buf.validate.field).string.max_len = 516];
+  // Create takes the value as sent; a new plan is disabled unless the client sets it.
+  bool enabled = 8;
+  // Output only. Unix ms of the last switch to enabled; 0 while the plan has never been enabled.
+  int64 enabled_at = 9;
+  // At least one on write.
+  repeated InteractionType types = 10 [(buf.validate.field).repeated = {
+    unique: true
+    items: {
+      enum: {defined_only: true, not_in: [0]}
+    }
+  }];
+  // 0 or more; the plan with the highest priority wins when several plans match an interaction.
+  int32 priority = 11 [(buf.validate.field).int32.gte = 0];
+
+  // At least one on write. An interaction matches when it matches every condition.
+  repeated Condition conditions = 12;
+
+  // At least one user or team on write.
+  Evaluators evaluators = 13;
+  // Required on write: percent of the matching interactions to evaluate, 1 to 100; 100 is all of them. 0 is rejected.
+  int32 volume = 14 [
+    (buf.validate.field).int32 = {gte: 1, lte: 100},
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  // Time to evaluate an assigned interaction; unset means no due date.
+  DueIn due_in = 15;
+
+  // Required on write; on input only id is read. The scorecard must support every type of the plan.
+  general.Lookup scorecard = 16;
+  // The evaluator may rate with another scorecard that supports the interaction type.
+  bool allow_other_scorecard = 17;
+  // Start the call transcription when the plan creates an evaluation; ignored for other interaction types.
+  bool transcribe = 18;
+}
+
+// Condition is one interaction filter of a plan.
+// WIP, not final shape: columns and values will follow the Interactions filters and the plan engine.
+message Condition {
+  string column = 1 [(buf.validate.field).string = {min_len: 1, max_len: 256}];
+  // Any JSON value; its shape depends on the column.
+  google.protobuf.Value value = 2 [(buf.validate.field).required = true];
+}
+
+// Evaluators is the pool of a plan; a team stands for its members who may create ratings.
+message Evaluators {
+  // On input only id is read.
+  repeated general.Lookup users = 1;
+  // On input only id is read.
+  repeated general.Lookup teams = 2;
+}
+
+// DueIn is a positive number of hours or days. On read, days when the time is a whole number of days, otherwise hours.
+message DueIn {
+  int64 value = 1 [(buf.validate.field).int64.gt = 0];
+  DueUnit unit = 2 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+}
+
+message CreatePlanRequest {
+  Plan plan = 1 [(buf.validate.field).required = true];
+}
+
+message ReadPlanRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message UpdatePlanRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  Plan plan = 2 [(buf.validate.field).required = true];
+  // Fields of plan to change: name, description, enabled, types, priority, conditions, evaluators, volume, due_in,
+  // scorecard, allow_other_scorecard, transcribe; "*" is all of them. Required: an empty mask is rejected. A listed
+  // field is replaced as sent (an omitted value clears it; evaluators replaces users and teams together).
+  google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
+}
+
+message DeletePlanRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message CreatePlanResponse {
+  Plan plan = 1;
+}
+
+message ReadPlanResponse {
+  Plan plan = 1;
+}
+
+message UpdatePlanResponse {
+  Plan plan = 1;
+}
+
+message DeletePlanResponse {}
+
+message SearchPlansRequest {
+  // Page number, starting from 1. Empty returns the first page.
+  int32 page = 1 [(buf.validate.field).int32.gte = 0];
+  // Page size, up to 1000. Empty returns 10 items.
+  int32 size = 2 [(buf.validate.field).int32 = {gte: 0, lte: 1000}];
+
+  // Case-insensitive match of the whole plan name; "*" matches any characters.
+  string q = 3;
+
+  // Comma-separated: id, name, description, priority, enabled, scorecard (by name), created_at, updated_at; "-" prefix
+  // for descending.
+  // Empty sorts by -created_at.
+  string sort = 4;
+  // Empty returns every field except conditions. Otherwise scalar fields and scorecard always come back, evaluators
+  // and conditions only when listed.
+  repeated string fields = 5;
+
+  // Each id list takes at most 100 values; to match more, send several requests.
+  repeated int64 ids = 6 [(buf.validate.field).repeated.max_items = 100];
+  // Plans with at least one of these types.
+  repeated InteractionType types = 7 [(buf.validate.field).repeated.items.enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  repeated int64 scorecard_ids = 8 [(buf.validate.field).repeated.max_items = 100];
+  optional bool enabled = 9;
+}
+
+message SearchPlansResponse {
+  bool next = 1;
+  repeated Plan items = 2;
+}

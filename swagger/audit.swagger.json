@@ -10,6 +10,10 @@
       "description": "ScorecardService manages audit scorecards (audit forms)."
     },
     {
+      "name": "PlanService",
+      "description": "PlanService manages audit plans: rules that pick finished interactions and assign their evaluation to evaluators."
+    },
+    {
       "name": "RatingService",
       "description": "RatingService manages ratings (evaluations) of calls and chats made with a scorecard."
     }
@@ -21,6 +25,246 @@
     "application/json"
   ],
   "paths": {
+    "/v1/audit/plans": {
+      "get": {
+        "operationId": "SearchPlans",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.SearchPlansResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "size",
+            "description": "Page size, up to 1000. Empty returns 10 items.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "q",
+            "description": "Case-insensitive match of the whole plan name; \"*\" matches any characters.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sort",
+            "description": "Comma-separated: id, name, description, priority, enabled, scorecard (by name), created_at, updated_at; \"-\" prefix\nfor descending.\nEmpty sorts by -created_at.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "fields",
+            "description": "Empty returns every field except conditions. Otherwise scalar fields and scorecard always come back, evaluators\nand conditions only when listed.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "ids",
+            "description": "Each id list takes at most 100 values; to match more, send several requests.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "types",
+            "description": "Plans with at least one of these types.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "INTERACTION_TYPE_UNSPECIFIED",
+                "INTERACTION_TYPE_CALL",
+                "INTERACTION_TYPE_CHAT",
+                "INTERACTION_TYPE_EMAIL"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "scorecard_ids",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "tags": [
+          "PlanService"
+        ]
+      },
+      "post": {
+        "operationId": "CreatePlan",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.CreatePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "plan",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Plan"
+            }
+          }
+        ],
+        "tags": [
+          "PlanService"
+        ]
+      }
+    },
+    "/v1/audit/plans/{id}": {
+      "get": {
+        "operationId": "ReadPlan",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.ReadPlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "PlanService"
+        ]
+      },
+      "delete": {
+        "summary": "DeletePlan deletes the plan permanently.",
+        "operationId": "DeletePlan",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.DeletePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "PlanService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdatePlan changes the fields listed in update_mask.",
+        "operationId": "UpdatePlan",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.UpdatePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "plan",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Plan"
+            }
+          }
+        ],
+        "tags": [
+          "PlanService"
+        ]
+      }
+    },
     "/v1/audit/ratings": {
       "get": {
         "operationId": "SearchRatings",
@@ -569,6 +813,14 @@
       },
       "additionalProperties": true
     },
+    "google.protobuf.NullValue": {
+      "type": "string",
+      "enum": [
+        "NULL_VALUE"
+      ],
+      "default": "NULL_VALUE",
+      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a Value with a `null_value` set\nas a JSON `null` regardless of the integer value, and so will round trip to\na `0` value.\n\n - NULL_VALUE: Null value."
+    },
     "google.rpc.Status": {
       "type": "object",
       "properties": {
@@ -641,6 +893,26 @@
         }
       }
     },
+    "webitel.audit.v1.Condition": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "value": {
+          "description": "Any JSON value; its shape depends on the column."
+        }
+      },
+      "description": "Condition is one interaction filter of a plan.\nWIP, not final shape: columns and values will follow the Interactions filters and the plan engine."
+    },
+    "webitel.audit.v1.CreatePlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
+    },
     "webitel.audit.v1.CreateRatingResponse": {
       "type": "object",
       "properties": {
@@ -684,11 +956,58 @@
         }
       }
     },
+    "webitel.audit.v1.DeletePlanResponse": {
+      "type": "object"
+    },
     "webitel.audit.v1.DeleteRatingResponse": {
       "type": "object"
     },
     "webitel.audit.v1.DeleteScorecardResponse": {
       "type": "object"
+    },
+    "webitel.audit.v1.DueIn": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "format": "int64"
+        },
+        "unit": {
+          "$ref": "#/definitions/webitel.audit.v1.DueUnit"
+        }
+      },
+      "description": "DueIn is a positive number of hours or days. On read, days when the time is a whole number of days, otherwise hours."
+    },
+    "webitel.audit.v1.DueUnit": {
+      "type": "string",
+      "enum": [
+        "DUE_UNIT_UNSPECIFIED",
+        "DUE_UNIT_HOUR",
+        "DUE_UNIT_DAY"
+      ],
+      "default": "DUE_UNIT_UNSPECIFIED"
+    },
+    "webitel.audit.v1.Evaluators": {
+      "type": "object",
+      "properties": {
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/general.Lookup"
+          },
+          "description": "On input only id is read."
+        },
+        "teams": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/general.Lookup"
+          },
+          "description": "On input only id is read."
+        }
+      },
+      "description": "Evaluators is the pool of a plan; a team stands for its members who may create ratings."
     },
     "webitel.audit.v1.Group": {
       "type": "object",
@@ -763,6 +1082,101 @@
         "comment_required": {
           "type": "boolean",
           "description": "Comment is required when this option is picked."
+        }
+      }
+    },
+    "webitel.audit.v1.Plan": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms.",
+          "readOnly": true
+        },
+        "created_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms.",
+          "readOnly": true
+        },
+        "updated_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "name": {
+          "type": "string",
+          "description": "3 to 256 characters, unique in the domain."
+        },
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Create takes the value as sent; a new plan is disabled unless the client sets it."
+        },
+        "enabled_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms of the last switch to enabled; 0 while the plan has never been enabled.",
+          "readOnly": true
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/webitel.audit.v1.InteractionType"
+          },
+          "description": "At least one on write."
+        },
+        "priority": {
+          "type": "integer",
+          "format": "int32",
+          "description": "0 or more; the plan with the highest priority wins when several plans match an interaction."
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Condition"
+          },
+          "description": "At least one on write. An interaction matches when it matches every condition."
+        },
+        "evaluators": {
+          "$ref": "#/definitions/webitel.audit.v1.Evaluators",
+          "description": "At least one user or team on write."
+        },
+        "volume": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Required on write: percent of the matching interactions to evaluate, 1 to 100; 100 is all of them. 0 is rejected."
+        },
+        "due_in": {
+          "$ref": "#/definitions/webitel.audit.v1.DueIn",
+          "description": "Time to evaluate an assigned interaction; unset means no due date."
+        },
+        "scorecard": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Required on write; on input only id is read. The scorecard must support every type of the plan."
+        },
+        "allow_other_scorecard": {
+          "type": "boolean",
+          "description": "The evaluator may rate with another scorecard that supports the interaction type."
+        },
+        "transcribe": {
+          "type": "boolean",
+          "description": "Start the call transcription when the plan creates an evaluation; ignored for other interaction types."
         }
       }
     },
@@ -859,6 +1273,14 @@
           "$ref": "#/definitions/general.Lookup",
           "description": "Output only. Agent who handled the rated call or chat.",
           "readOnly": true
+        }
+      }
+    },
+    "webitel.audit.v1.ReadPlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
         }
       }
     },
@@ -986,6 +1408,21 @@
         }
       }
     },
+    "webitel.audit.v1.SearchPlansResponse": {
+      "type": "object",
+      "properties": {
+        "next": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Plan"
+          }
+        }
+      }
+    },
     "webitel.audit.v1.SearchRatingsResponse": {
       "type": "object",
       "properties": {
@@ -1013,6 +1450,14 @@
             "type": "object",
             "$ref": "#/definitions/webitel.audit.v1.Scorecard"
           }
+        }
+      }
+    },
+    "webitel.audit.v1.UpdatePlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
         }
       }
     },
