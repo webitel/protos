@@ -1,0 +1,404 @@
+syntax = "proto3";
+
+package webitel.email.v1;
+
+import "buf/validate/validate.proto";
+import "general.proto";
+import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/field_mask.proto";
+import "proto/webitel/option.proto";
+
+option go_package = "github.com/webitel/webitel-emails/api/email/v1;emailv1";
+
+// Manages mailbox connection settings and their authorization.
+service EmailProfileService {
+  option (option.objclass) = "email_profile";
+
+  // Returns a page of email profiles of the caller's domain.
+  rpc ListEmailProfiles(ListEmailProfilesRequest) returns (ListEmailProfilesResponse) {
+    option (google.api.http) = {get: "/v1/email/profiles"};
+    option (option.access) = ACTION_READ;
+  }
+
+  // Returns an email profile by id.
+  rpc GetEmailProfile(GetEmailProfileRequest) returns (GetEmailProfileResponse) {
+    option (google.api.http) = {get: "/v1/email/profiles/{id}"};
+    option (option.access) = ACTION_READ;
+  }
+
+  // Creates an email profile and returns it with the fields set by the server.
+  rpc CreateEmailProfile(CreateEmailProfileRequest) returns (CreateEmailProfileResponse) {
+    option (google.api.http) = {
+      post: "/v1/email/profiles"
+      body: "email_profile"
+    };
+    option (option.access) = ACTION_CREATE;
+  }
+
+  // Updates the fields of an email profile listed in update_mask, validates the
+  // resulting profile and returns it. Switching the authentication method clears
+  // the secret of the previous one, so switching to Basic requires a new
+  // auth.basic.password. Switching to OAuth 2.0 or changing provider or
+  // client_id also removes the OAuth authorization and requires a new
+  // auth.oauth2.client_secret.
+  rpc UpdateEmailProfile(UpdateEmailProfileRequest) returns (UpdateEmailProfileResponse) {
+    option (google.api.http) = {
+      patch: "/v1/email/profiles/{id}"
+      body: "email_profile"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // Deletes an email profile.
+  rpc DeleteEmailProfile(DeleteEmailProfileRequest) returns (DeleteEmailProfileResponse) {
+    option (google.api.http) = {delete: "/v1/email/profiles/{id}"};
+    option (option.access) = ACTION_DELETE;
+  }
+
+  // Connects to IMAP and SMTP with the saved settings and returns both results.
+  rpc TestEmailProfile(TestEmailProfileRequest) returns (TestEmailProfileResponse) {
+    option (google.api.http) = {
+      post: "/v1/email/profiles/{id}/test"
+      body: "*"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // Starts OAuth authorization of an email profile and returns the provider URL.
+  rpc StartEmailProfileOAuth(StartEmailProfileOAuthRequest) returns (StartEmailProfileOAuthResponse) {
+    option (google.api.http) = {
+      post: "/v1/email/profiles/{id}/oauth/start"
+      body: "*"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // Completes OAuth authorization with the code returned by the provider.
+  rpc CompleteEmailProfileOAuth(CompleteEmailProfileOAuthRequest) returns (CompleteEmailProfileOAuthResponse) {
+    option (google.api.http) = {
+      post: "/v1/email/profiles/{id}/oauth/callback"
+      body: "*"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // Removes the OAuth authorization of an email profile.
+  rpc DisconnectEmailProfileOAuth(DisconnectEmailProfileOAuthRequest) returns (DisconnectEmailProfileOAuthResponse) {
+    option (google.api.http) = {
+      post: "/v1/email/profiles/{id}/oauth/disconnect"
+      body: "*"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+}
+
+// Mailbox connection settings. Password and OAuth client secret are accepted
+// but never returned.
+message EmailProfile {
+  // Transport security of an IMAP or SMTP connection.
+  enum Security {
+    // Not set.
+    SECURITY_UNSPECIFIED = 0;
+    // TLS from the start of the connection.
+    SECURITY_TLS = 1;
+    // Plain connection upgraded with STARTTLS.
+    SECURITY_STARTTLS = 2;
+  }
+
+  // Incoming mail server.
+  message ImapServer {
+    // Required. Server host.
+    string host = 1;
+    // Required. Server port, from 1 to 65535.
+    int32 port = 2;
+    // Transport security of the connection.
+    Security security = 3 [(buf.validate.field).enum.defined_only = true];
+    // Folder to read. Empty means INBOX.
+    string mailbox = 4;
+    // Interval between mailbox reads, in seconds, at least 5. Empty means 5.
+    int32 fetch_interval_sec = 5;
+  }
+
+  // Outgoing mail server.
+  message SmtpServer {
+    // Required. Server host.
+    string host = 1;
+    // Required. Server port, from 1 to 65535.
+    int32 port = 2;
+    // Transport security of the connection.
+    Security security = 3 [(buf.validate.field).enum.defined_only = true];
+  }
+
+  // Authentication for IMAP and SMTP.
+  message Auth {
+    // Username and password.
+    message Basic {
+      // Input only. Mailbox password. Required on create and on an update that
+      // switches to Basic. On update, replaced only when auth.basic.password is
+      // listed in update_mask, and then must not be empty.
+      string password = 1;
+      // Output only. Whether the password is set.
+      bool password_set = 2;
+    }
+
+    // OAuth 2.0 access token.
+    message OAuth2 {
+      // OAuth provider of a mailbox.
+      enum Provider {
+        // Not set.
+        PROVIDER_UNSPECIFIED = 0;
+        // Google.
+        PROVIDER_GOOGLE = 1;
+        // Microsoft.
+        PROVIDER_MICROSOFT = 2;
+      }
+
+      // Required. OAuth provider.
+      Provider provider = 1 [(buf.validate.field).enum.defined_only = true];
+      // Required. OAuth client id.
+      string client_id = 2;
+      // Input only. OAuth client secret. Required on create and on an update
+      // that switches to OAuth 2.0 or changes provider or client_id. On update,
+      // replaced only when auth.oauth2.client_secret is listed in update_mask,
+      // and then must not be empty.
+      string client_secret = 3;
+      // Output only. Whether the OAuth client secret is set.
+      bool client_secret_set = 4;
+      // Output only. Whether an OAuth refresh token is stored.
+      bool connected = 5;
+    }
+
+    // Required. Login for IMAP and SMTP.
+    string username = 1;
+    // Required. Authentication method.
+    oneof method {
+      // Username and password.
+      Basic basic = 2;
+      // OAuth 2.0.
+      OAuth2 oauth2 = 3;
+    }
+  }
+
+  // State of the mailbox connection.
+  message Connection {
+    // State of the connection.
+    enum State {
+      // Not set.
+      STATE_UNSPECIFIED = 0;
+      // No connection result yet.
+      STATE_IDLE = 1;
+      // Connected and reading emails.
+      STATE_READY = 2;
+      // The last connection failed; see error.
+      STATE_ERROR = 3;
+      // OAuth authorization expired or was revoked and must be repeated.
+      STATE_REAUTHORIZATION_REQUIRED = 4;
+    }
+
+    // State of the connection.
+    State state = 1;
+    // Time of the last successful connection, Unix ms.
+    int64 last_succeeded_at = 2;
+    // Safe description of the last failed connection, without server responses
+    // or internal details.
+    string error = 3;
+  }
+
+  // Output only.
+  int64 id = 1;
+  // Output only.
+  int64 domain_id = 2;
+
+  // Required. Name for display.
+  string name = 3;
+  // Description for display.
+  string description = 4;
+  // Whether the mailbox is read.
+  bool enabled = 5;
+
+  // Required. Mailbox address.
+  string email_address = 6;
+  // Display name of the sender in outgoing emails.
+  string sender_name = 7;
+  // Reply-To address of outgoing emails.
+  string reply_to = 8;
+  // Signature of outgoing emails.
+  string signature = 9;
+
+  // Flow schema started for new emails. Create and Update read only id; name is
+  // returned by the server. Unset or id 0 means none.
+  general.Lookup schema = 19;
+
+  // Output only. Creation time, Unix ms.
+  int64 created_at = 30;
+  // Output only. User who created the profile.
+  general.Lookup created_by = 31;
+  // Output only. Last update time, Unix ms.
+  int64 updated_at = 32;
+  // Output only. User who last updated the profile.
+  general.Lookup updated_by = 33;
+
+  // Required. Incoming mail server.
+  ImapServer imap = 39;
+  // Required. Outgoing mail server.
+  SmtpServer smtp = 40;
+  // Required. Authentication with a chosen method.
+  Auth auth = 41;
+  // Output only. State of the mailbox connection.
+  Connection connection = 42;
+}
+
+// Request to list email profiles.
+message ListEmailProfilesRequest {
+  // Page number, starting from 1. Empty returns the first page.
+  int32 page = 1;
+  // Page size, up to 5000. Empty returns 10 profiles.
+  int32 size = 2;
+  // Text to search in name, description and email address.
+  string q = 3;
+  // Sort order, comma-separated. `+` ascending, `-` descending. Fields: id,
+  // name, email_address, enabled, connection.state, created_at, updated_at.
+  // Example: `sort=-updated_at,+name`
+  string sort = 4;
+  // Top-level fields of EmailProfile to return (`imap`, `auth`). Empty returns
+  // all fields; an unknown name returns INVALID_ARGUMENT.
+  repeated string fields = 5;
+}
+
+// Page of email profiles.
+message ListEmailProfilesResponse {
+  // Profiles of the page.
+  repeated EmailProfile items = 1;
+  // Whether a next page exists.
+  bool next = 2;
+}
+
+// Request to get an email profile.
+message GetEmailProfileRequest {
+  // Profile id.
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  // Top-level fields of EmailProfile to return (`imap`, `auth`). Empty returns
+  // all fields; an unknown name returns INVALID_ARGUMENT.
+  repeated string fields = 2;
+}
+
+// Requested email profile.
+message GetEmailProfileResponse {
+  // Profile.
+  EmailProfile email_profile = 1;
+}
+
+// Request to create an email profile.
+message CreateEmailProfileRequest {
+  // Profile to create.
+  EmailProfile email_profile = 1 [(buf.validate.field).required = true];
+}
+
+// Created email profile.
+message CreateEmailProfileResponse {
+  // Profile with the fields set by the server.
+  EmailProfile email_profile = 1;
+}
+
+// Request to update an email profile.
+message UpdateEmailProfileRequest {
+  // Profile id.
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  // Profile with the new values of the fields listed in update_mask.
+  EmailProfile email_profile = 2 [(buf.validate.field).required = true];
+  // Fields to update, as paths of EmailProfile (`auth.username`, `imap.host`).
+  // Secrets change only by their own paths, auth.basic.password and
+  // auth.oauth2.client_secret; `*` and parent paths such as `auth` leave them
+  // as they are. Output-only fields are ignored; an unknown field returns
+  // INVALID_ARGUMENT. Over HTTP,
+  // pass it in the query; an empty value counts as missing. Over gRPC, a set
+  // but empty mask changes nothing and returns the profile.
+  // Example: `update_mask=name,enabled`
+  google.protobuf.FieldMask update_mask = 3 [
+    (buf.validate.field).required = true,
+    (google.api.field_behavior) = REQUIRED
+  ];
+}
+
+// Updated email profile.
+message UpdateEmailProfileResponse {
+  // Profile after the update.
+  EmailProfile email_profile = 1;
+}
+
+// Request to delete an email profile.
+message DeleteEmailProfileRequest {
+  // Profile id.
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+// Empty response of a deleted email profile.
+message DeleteEmailProfileResponse {}
+
+// Request to test the saved settings of an email profile.
+message TestEmailProfileRequest {
+  // Profile id.
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+// Result of a connection test of one protocol.
+message EmailConnectionTestResult {
+  // Whether the connection succeeded.
+  bool success = 1;
+  // Reason of a failed connection, empty on success:
+  // email.profile.connection_failed, email.profile.tls_failed,
+  // email.profile.auth_failed, email.profile.timeout or
+  // email.profile.reauthorization_required.
+  string error_id = 2;
+}
+
+// Independent IMAP and SMTP test results.
+message TestEmailProfileResponse {
+  // IMAP connection result.
+  EmailConnectionTestResult imap = 1;
+  // SMTP connection result.
+  EmailConnectionTestResult smtp = 2;
+}
+
+// Request to start OAuth authorization of an email profile.
+message StartEmailProfileOAuthRequest {
+  // Profile id.
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+// Entry point of OAuth authorization.
+message StartEmailProfileOAuthResponse {
+  // Provider URL to open in the browser.
+  string auth_url = 1;
+  // Value to pass back to CompleteEmailProfileOAuth.
+  string state = 2;
+}
+
+// Request to complete OAuth authorization of an email profile.
+message CompleteEmailProfileOAuthRequest {
+  // Profile id.
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  // Authorization code returned by the provider.
+  string code = 2;
+  // State returned by StartEmailProfileOAuth.
+  string state = 3;
+}
+
+// Email profile after OAuth authorization.
+message CompleteEmailProfileOAuthResponse {
+  // Profile with the new authorization state.
+  EmailProfile email_profile = 1;
+}
+
+// Request to remove the OAuth authorization of an email profile.
+message DisconnectEmailProfileOAuthRequest {
+  // Profile id.
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+// Email profile without OAuth authorization.
+message DisconnectEmailProfileOAuthResponse {
+  // Profile with the removed authorization.
+  EmailProfile email_profile = 1;
+}
