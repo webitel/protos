@@ -8,6 +8,10 @@
     {
       "name": "ScorecardService",
       "description": "ScorecardService manages audit scorecards (audit forms)."
+    },
+    {
+      "name": "RatingService",
+      "description": "RatingService manages ratings (evaluations) of calls and chats made with a scorecard."
     }
   ],
   "consumes": [
@@ -17,6 +21,279 @@
     "application/json"
   ],
   "paths": {
+    "/v1/audit/ratings": {
+      "get": {
+        "operationId": "SearchRatings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.SearchRatingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "size",
+            "description": "Page size, up to 1000. Empty returns 10 items.",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "q",
+            "description": "Case-insensitive match of the whole rating comment; \"*\" matches any characters.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "sort",
+            "description": "Comma-separated: id, created_at, updated_at, score_required, score_optional; \"-\" prefix for descending.\nEmpty sorts by id.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "fields",
+            "description": "Empty returns every field except answers and items. Otherwise scalar fields always come back, answers and items\nonly when listed; with either of them, size is at most 50.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "ids",
+            "description": "Each id list takes at most 100 values; to match more, send several requests.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "INTERACTION_TYPE_UNSPECIFIED",
+                "INTERACTION_TYPE_CALL",
+                "INTERACTION_TYPE_CHAT",
+                "INTERACTION_TYPE_EMAIL"
+              ]
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "interaction_ids",
+            "description": "InteractionKey.id values.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "scorecard_ids",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "rated_user_ids",
+            "description": "User ids of the rated agents.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "created_at_from",
+            "description": "Unix ms, inclusive; 0 = unbounded.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "created_at_to",
+            "description": "Unix ms, inclusive; 0 = unbounded.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "RatingService"
+        ]
+      },
+      "post": {
+        "summary": "CreateRating rates a call or a chat. The rating keeps the scorecard items it was made with,\nso later scorecard changes alter neither its items nor its score.",
+        "operationId": "CreateRating",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.CreateRatingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "rating",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Rating"
+            }
+          }
+        ],
+        "tags": [
+          "RatingService"
+        ]
+      }
+    },
+    "/v1/audit/ratings/{id}": {
+      "get": {
+        "operationId": "ReadRating",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.ReadRatingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "RatingService"
+        ]
+      },
+      "delete": {
+        "summary": "DeleteRating deletes the rating permanently; the scorecard stays not editable.",
+        "operationId": "DeleteRating",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.DeleteRatingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "RatingService"
+        ]
+      },
+      "patch": {
+        "summary": "UpdateRating changes the fields listed in update_mask; the score is recalculated on the rating's own items, and\nonly when the answers change.",
+        "operationId": "UpdateRating",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.UpdateRatingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "rating",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Rating"
+            }
+          }
+        ],
+        "tags": [
+          "RatingService"
+        ]
+      }
+    },
     "/v1/audit/scorecards": {
       "get": {
         "operationId": "SearchScorecards",
@@ -60,7 +337,7 @@
           },
           {
             "name": "sort",
-            "description": "Comma-separated: id, name, description, enabled, editable, created_at, updated_at; \"-\" prefix for descending.\nEmpty sorts by -created_at; with user_id set, empty puts the forms of the user's teams first, then sorts by name.",
+            "description": "Comma-separated: id, name, description, enabled, editable, created_at, updated_at; \"-\" prefix for descending.\nEmpty sorts by -created_at.",
             "in": "query",
             "required": false,
             "type": "string"
@@ -311,6 +588,38 @@
         }
       }
     },
+    "webitel.audit.v1.Answer": {
+      "type": "object",
+      "properties": {
+        "criterion_id": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number",
+          "format": "float",
+          "description": "Score: a value of its scale; choice: the score of the picked option; yes: 0 or 1. -15 to 15.\nUnset with na false means not answered."
+        },
+        "na": {
+          "type": "boolean",
+          "description": "Not applicable: only for a criterion with allow_na; out of the score and its maximum."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Required for a score at or below the comment threshold, a picked option with comment_required and a \"yes\" to a\ncriterion with comment_required; refused without an answer."
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms of the last change of this answer.",
+          "readOnly": true
+        },
+        "updated_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only.",
+          "readOnly": true
+        }
+      }
+    },
     "webitel.audit.v1.Choice": {
       "type": "object",
       "properties": {
@@ -329,6 +638,14 @@
           "type": "number",
           "format": "double",
           "description": "1.00 to 10.00, at most two decimals."
+        }
+      }
+    },
+    "webitel.audit.v1.CreateRatingResponse": {
+      "type": "object",
+      "properties": {
+        "rating": {
+          "$ref": "#/definitions/webitel.audit.v1.Rating"
         }
       }
     },
@@ -367,6 +684,9 @@
         }
       }
     },
+    "webitel.audit.v1.DeleteRatingResponse": {
+      "type": "object"
+    },
     "webitel.audit.v1.DeleteScorecardResponse": {
       "type": "object"
     },
@@ -390,6 +710,19 @@
           "description": "Groups do not nest."
         }
       }
+    },
+    "webitel.audit.v1.InteractionKey": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/webitel.audit.v1.InteractionType"
+        },
+        "id": {
+          "type": "string",
+          "description": "Unique only within type. Call: the id of the operator's call leg. Chat: the id of the operator's period in the\nthread (a transferred chat has one period per operator)."
+        }
+      },
+      "description": "InteractionKey identifies one evaluated interaction."
     },
     "webitel.audit.v1.InteractionType": {
       "type": "string",
@@ -430,6 +763,110 @@
         "comment_required": {
           "type": "boolean",
           "description": "Comment is required when this option is picked."
+        }
+      }
+    },
+    "webitel.audit.v1.Rating": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms.",
+          "readOnly": true
+        },
+        "created_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms.",
+          "readOnly": true
+        },
+        "updated_by": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only.",
+          "readOnly": true
+        },
+        "scorecard": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "On input only id is read. Set on create only."
+        },
+        "interaction": {
+          "$ref": "#/definitions/webitel.audit.v1.InteractionKey",
+          "description": "Set on create only."
+        },
+        "interaction_created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Unix ms when the rated call leg or the operator's chat period started.",
+          "readOnly": true
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Answer"
+          },
+          "description": "One answer per criterion; a criterion without an answer is not answered, an error only for a required one.\nSearch returns it only when listed in fields."
+        },
+        "comment": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Item"
+          },
+          "description": "Output only. Scorecard items the rating was made with (its snapshot); Search returns it only when listed in fields.",
+          "readOnly": true
+        },
+        "score_required": {
+          "type": "number",
+          "format": "float",
+          "description": "Output only. Percent of the maximum of the answered required criteria, not below 0; the raw sum when that\nmaximum is 0; 0 after a critical violation.",
+          "readOnly": true
+        },
+        "score_optional": {
+          "type": "number",
+          "format": "float",
+          "description": "Output only. The same for the optional criteria.",
+          "readOnly": true
+        },
+        "select_yes_count": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Number of \"yes\" answers.",
+          "readOnly": true
+        },
+        "critical_count": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Number of \"yes\" answers to critical criteria.",
+          "readOnly": true
+        },
+        "rated_user": {
+          "$ref": "#/definitions/general.Lookup",
+          "description": "Output only. Agent who handled the rated call or chat.",
+          "readOnly": true
+        }
+      }
+    },
+    "webitel.audit.v1.ReadRatingResponse": {
+      "type": "object",
+      "properties": {
+        "rating": {
+          "$ref": "#/definitions/webitel.audit.v1.Rating"
         }
       }
     },
@@ -549,6 +986,21 @@
         }
       }
     },
+    "webitel.audit.v1.SearchRatingsResponse": {
+      "type": "object",
+      "properties": {
+        "next": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Rating"
+          }
+        }
+      }
+    },
     "webitel.audit.v1.SearchScorecardsResponse": {
       "type": "object",
       "properties": {
@@ -561,6 +1013,14 @@
             "type": "object",
             "$ref": "#/definitions/webitel.audit.v1.Scorecard"
           }
+        }
+      }
+    },
+    "webitel.audit.v1.UpdateRatingResponse": {
+      "type": "object",
+      "properties": {
+        "rating": {
+          "$ref": "#/definitions/webitel.audit.v1.Rating"
         }
       }
     },
@@ -582,8 +1042,7 @@
           "type": "boolean",
           "description": "Required when critical is set."
         }
-      },
-      "description": "A Yes criterion is never required and has no weight."
+      }
     }
   }
 }
