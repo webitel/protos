@@ -140,16 +140,18 @@ message DeleteShiftTemplateResponse {
   int64 id = 1;
 }
 
+// ShiftTemplateTime is one shift of a day, in minutes from midnight. An end before the
+// start crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on.
 message ShiftTemplateTime {
   option (buf.validate.message).cel = {
     id: "time",
-    message: "start time cannot be earlier than end time",
-    expression: "this.start < this.end"
+    message: "end time should differ from start time",
+    expression: "this.start != this.end"
   };
 
   int32 start = 1 [
     (buf.validate.field).int32.gte = 0,
-    (buf.validate.field).int32.lte = 1440
+    (buf.validate.field).int32.lt = 1440
   ];
 
   int32 end = 2 [
