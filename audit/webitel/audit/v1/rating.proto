@@ -7,8 +7,6 @@ option go_package = "github.com/webitel/webitel-audit/gen/go/audit/v1;auditv1";
 import "buf/validate/validate.proto";
 import "general.proto";
 import "google/api/annotations.proto";
-import "google/protobuf/field_mask.proto";
-import "google/protobuf/wrappers.proto";
 import "proto/webitel/option.proto";
 import "webitel/audit/v1/scorecard.proto";
 
@@ -27,21 +25,21 @@ service RatingService {
     option (option.access) = ACTION_CREATE;
   }
 
-  rpc SearchRatings(SearchRatingsRequest) returns (SearchRatingsResponse) {
+  rpc ListRatings(ListRatingsRequest) returns (ListRatingsResponse) {
     option (google.api.http) = {
       get: "/v1/audit/ratings"
     };
     option (option.access) = ACTION_READ;
   }
 
-  rpc ReadRating(ReadRatingRequest) returns (ReadRatingResponse) {
+  rpc GetRating(GetRatingRequest) returns (GetRatingResponse) {
     option (google.api.http) = {
       get: "/v1/audit/ratings/{id}"
     };
     option (option.access) = ACTION_READ;
   }
 
-  // UpdateRating changes the fields listed in update_mask; the score is recalculated on the rating's own items, and
+  // UpdateRating changes the fields listed in x_json_mask; the score is recalculated on the rating's own items, and
   // only when the answers change.
   rpc UpdateRating(UpdateRatingRequest) returns (UpdateRatingResponse) {
     option (google.api.http) = {
@@ -60,12 +58,12 @@ service RatingService {
   }
 }
 
-// InteractionKey identifies one evaluated interaction.
-message InteractionKey {
-  InteractionType type = 1 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
-  // Unique only within type. Call: the id of the operator's call leg. Chat: the id of the operator's period in the
-  // thread (a transferred chat has one period per operator).
-  string id = 2 [(buf.validate.field).string.uuid = true];
+enum ScoreUnit {
+  SCORE_UNIT_UNSPECIFIED = 0;
+  // Percent of the maximum.
+  SCORE_UNIT_PERCENT = 1;
+  // Weighted sum of the scores: the maximum is 0 or below.
+  SCORE_UNIT_POINTS = 2;
 }
 
 message Rating {
@@ -79,24 +77,26 @@ message Rating {
   int64 updated_at = 4;
   // Output only.
   general.Lookup updated_by = 5;
-  // On input only id is read. Set on create only.
+  // Required. Immutable. Scorecard the rating is made with; on input only id is read.
   general.Lookup scorecard = 6;
-  // Set on create only.
-  InteractionKey interaction = 7;
-  // Output only. Unix ms when the rated call leg or the operator's chat period started.
-  int64 interaction_created_at = 8;
+  // Required. Immutable. Id of the rated interaction.
+  string interaction_id = 7 [(buf.validate.field).string.max_len = 64];
   // One answer per criterion; a criterion without an answer is not answered, an error only for a required one.
-  // Search returns it only when listed in fields.
+  // List returns it only when listed in fields.
   repeated Answer answers = 9 [(buf.validate.field).repeated.max_items = 500];
   string comment = 10 [(buf.validate.field).string.max_len = 10000];
 
-  // Output only. Scorecard items the rating was made with (its snapshot); Search returns it only when listed in fields.
+  // Output only. Scorecard items the rating was made with (its snapshot); List returns it only when listed in fields.
   repeated Item items = 11;
-  // Output only. Percent of the maximum of the answered required criteria, not below 0; the raw sum when that
-  // maximum is 0; 0 after a critical violation.
-  google.protobuf.FloatValue score_required = 12;
+  // Output only. Score of the answered required criteria, in score_required_unit; not below 0 in percent;
+  // 0 percent after a critical violation. Unset when the scorecard has no such criteria.
+  optional float score_required = 12;
+  // Output only.
+  ScoreUnit score_required_unit = 17;
   // Output only. The same for the optional criteria.
-  google.protobuf.FloatValue score_optional = 13;
+  optional float score_optional = 13;
+  // Output only.
+  ScoreUnit score_optional_unit = 18;
   // Output only. Number of "yes" answers.
   int64 select_yes_count = 14;
   // Output only. Number of "yes" answers to critical criteria.
@@ -106,18 +106,18 @@ message Rating {
 }
 
 message Answer {
-  option (buf.validate.message).cel = {
-    id: "answer.na_with_score"
-    message: "a not applicable answer has no score"
-    expression: "!(this.na && has(this.score))"
-  };
-
   string criterion_id = 1 [(buf.validate.field).string.uuid = true];
-  // Score: a value of its scale; choice: the score of the picked option; yes: 0 or 1. -15 to 15.
-  // Unset with na false means not answered.
-  google.protobuf.FloatValue score = 2 [(buf.validate.field).float = {gte: -15, lte: 15}];
-  // Not applicable: only for a criterion with allow_na; out of the score and its maximum.
-  bool na = 3;
+  // Nothing set means not answered.
+  oneof value {
+    // Score criterion: a value of its scale. -15 to 15.
+    float score = 2 [(buf.validate.field).float = {gte: -15, lte: 15}];
+    // Choice criterion: the picked option.
+    string option_id = 7 [(buf.validate.field).string.uuid = true];
+    // Yes criterion: true is yes, false is no.
+    bool yes = 8;
+    // Not applicable: only for a criterion with allow_na; out of the score and its maximum.
+    bool na = 3 [(buf.validate.field).bool.const = true];
+  }
   // Required for a score at or below the comment threshold, a picked option with comment_required and a "yes" to a
   // criterion with comment_required; refused without an answer.
   string comment = 4 [(buf.validate.field).string.max_len = 10000];
@@ -129,28 +129,30 @@ message Answer {
 
 message CreateRatingRequest {
   option (buf.validate.message).cel = {
-    id: "rating.scorecard"
+    id: "audit.rating.scorecard_required"
     message: "scorecard.id is required"
     expression: "this.rating.scorecard.id > 0"
   };
   option (buf.validate.message).cel = {
-    id: "rating.interaction"
-    message: "interaction is required"
-    expression: "has(this.rating.interaction)"
+    id: "audit.rating.interaction_required"
+    message: "interaction_id is required"
+    expression: "this.rating.interaction_id != ''"
   };
 
   Rating rating = 1 [(buf.validate.field).required = true];
 }
 
-message ReadRatingRequest {
+message GetRatingRequest {
   int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  // Fields to return. Empty returns every field.
+  repeated string fields = 2;
 }
 
 message UpdateRatingRequest {
   int64 id = 1 [(buf.validate.field).int64.gt = 0];
   Rating rating = 2 [(buf.validate.field).required = true];
   // Fields of the rating to change: answers, comment; "*" is all of them. Required: an empty mask is rejected.
-  google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
+  repeated string x_json_mask = 3 [(buf.validate.field).repeated.min_items = 1];
 }
 
 message DeleteRatingRequest {
@@ -161,7 +163,7 @@ message CreateRatingResponse {
   Rating rating = 1;
 }
 
-message ReadRatingResponse {
+message GetRatingResponse {
   Rating rating = 1;
 }
 
@@ -171,7 +173,13 @@ message UpdateRatingResponse {
 
 message DeleteRatingResponse {}
 
-message SearchRatingsRequest {
+message ListRatingsRequest {
+  option (buf.validate.message).cel = {
+    id: "audit.rating.created_at_negative"
+    message: "created_at must not be negative"
+    expression: "!has(this.created_at) || ((!has(this.created_at.from) || this.created_at.from >= 0) && (!has(this.created_at.to) || this.created_at.to >= 0))"
+  };
+
   // Page number, starting from 1. Empty returns the first page.
   int32 page = 1 [(buf.validate.field).int32.gte = 0];
   // Page size, up to 1000. Empty returns 10 items.
@@ -189,27 +197,20 @@ message SearchRatingsRequest {
 
   // Each id list takes at most 100 values; to match more, send several requests.
   repeated int64 ids = 6 [(buf.validate.field).repeated.max_items = 100];
-  repeated InteractionType types = 7 [(buf.validate.field).repeated.items.enum = {
-    defined_only: true
-    not_in: [0]
-  }];
-  // InteractionKey.id values.
   repeated string interaction_ids = 8 [(buf.validate.field).repeated = {
     max_items: 100
     items: {
-      string: {uuid: true}
+      string: {max_len: 64}
     }
   }];
   repeated int64 scorecard_ids = 9 [(buf.validate.field).repeated.max_items = 100];
   // User ids of the rated agents.
   repeated int64 rated_user_ids = 10 [(buf.validate.field).repeated.max_items = 100];
-  // Unix ms, inclusive; 0 = unbounded.
-  int64 created_at_from = 11 [(buf.validate.field).int64.gte = 0];
-  // Unix ms, inclusive; 0 = unbounded.
-  int64 created_at_to = 12 [(buf.validate.field).int64.gte = 0];
+  // Creation time, Unix ms: from is inclusive, to is exclusive. An unset bound is open.
+  general.Range created_at = 11;
 }
 
-message SearchRatingsResponse {
+message ListRatingsResponse {
   bool next = 1;
   repeated Rating items = 2;
 }
