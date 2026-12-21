@@ -3,6 +3,7 @@ syntax = "proto3";
 package webitel.im.service.voip.v1;
 
 import "google/rpc/status.proto";
+import "service/voip/v1/peer.proto";
 
 option go_package = "github.com/webitel/im-account-service/proto/gen/im/service/voip/v1;voippb";
 
@@ -33,11 +34,26 @@ message ContactRequest {
   // Filter by SIP AOR user (IM Contact) identifier(s):
   // base64url(im-contact.id) -or- im-contact.id (UUID) itself.
   repeated string id = 13;
-  // Filter by Application [client_id] scope
+  // Application [client_id] scope (UUID) of the IM end-User devices (sessions) to wake up ;
+  // see [UserIdentity.push_originate]. NOT the Contacts filter: the same Contact
+  // may sign-in VIA the other App(s) of the same issuer. Invalid - (400) Bad Request.
+  // TODO: App's contacts visibility rules ; the call policy.
   string app = 14;
   // Filter by SIP realm (domain.name) ; case-insensitive.
   // Either [dc] or [realm] is REQUIRED.
   string realm = 15;
+  // Originator: Caller party identification ; REQUIRED to call:
+  // - [session_id] : IM end-User ; the SIP authenticated device session (OpenSIPS: auth_id) ;
+  //                  MUST be alive: SIP credentials issued and NOT expired, [access_token] NOT revoked,
+  //                  scope "voip" granted ; see im_account.sip_subscriber ;
+  // - [id]         : [bot] (e.g. voice flow calls), [webitel] user (e.g. operator) ONLY ;
+  //                  IM end-User MUST be identified by the [session_id] ;
+  // - [user]       : NOT supported (yet) ; [app] ignored ; declined, see [DeclineCode.DECLINE_FROM_UNAUTHENTICATED].
+  // MUST be the trusted (authenticated) caller identity ; NOT the SIP From header as is !
+  // Each [Contact.status] is resolved against the call policy From this caller ;
+  // see the (403) Forbidden status. Unset - lookup only (e.g. the caller name):
+  // each Contact is declined (403) [DECLINE_FROM_UNAUTHENTICATED] ; invalid - (400) Bad Request.
+  InputPeer from = 16;
 }
 
 // VoIP / SIP Contact Identity ; the SIP model of the IM Contact.
@@ -47,7 +63,7 @@ message Contact {
   int64 dc = 1;
   // SIP.user to route the call to ; callee_id_number:
   // - [webitel] user : extension ;
-  // - [user], [bot]  : the requested AOR user.
+  // - [user], [bot]  : base64url(im-contact.id) ; the requested AOR user.
   string id = 2;
   // SIP.display_name ; callee_id_name
   string name = 3;
@@ -65,19 +81,44 @@ message Contact {
     WebitelIdentity webitel = 13;
   }
 
+  // Decline reason of the [status] ; machine-readable ; unset - OK.
+  // Use it for the specific reactions, NOT the [status.message].
+  DeclineCode decline = 21;
   // Decline SIP origination status [To] this Contact ; unset - OK.
   // [code] is the SIP response status code (NOT the gRPC code):
+  // - (403) Forbidden ; call policy [From] the requested caller:
+  //         caller NOT identified (unset, not found within the [dc], session expired ..) ;
+  //         caller NOT permitted (call to self, [bot] to [bot] calls, no direct chat with each other ..) ;
+  //         [webitel] caller (e.g. operator) is NOT restricted.
   // - (404) Not Found ; broken references, e.g.: [webitel] user deleted or has no extension,
-  //         [bot] voice flow schema not found, [app] not found ..
+  //         [bot] voice flow schema not found ..
   // - (480) Temporarily Unavailable ; e.g. [webitel] user DND
   // - (486) Busy Here
   // - (603) Decline ; calls not allowed, e.g.: [bot] has no voice flow schema assigned,
   //         [gate] (provider) contacts do not support VoIP calls ..
-  // [message] is the SIP reason phrase.
-  google.rpc.Status status = 21;
+  // [message] is the SIP reason phrase ; for humans (logs), may change.
+  // See [decline] for the machine-readable reason.
+  google.rpc.Status status = 22;
 
   // Contact's extra variables metadata
-  map<string, string> var = 22;
+  map<string, string> var = 23;
+}
+
+// Decline reason of the SIP origination [To] the Contact ; see [Contact.status].
+// Details (implementation specific) are given by the status text only.
+enum DeclineCode {
+  NO_DECLINE = 0; // [Contact.status] unset ; [OK] Allowed
+
+  // Call policy [From] the caller ; (403) Forbidden
+
+  DECLINE_FROM_UNAUTHENTICATED = 1; // [from] caller NOT identified: unset, not found, invalid, expired etc.
+  DECLINE_FROM_NOT_PERMITTED = 2; // [from] identified but NOT allowed to call [To]: e.g. self, bot-to-bot, no direct chat access
+
+  // Contact [To] availability
+
+  DECLINE_TO_NO_ROUTE = 11; // (404) destination not found, invalid (broken references) etc.
+  DECLINE_TO_DO_NOT_DISTURB = 12; // (480) e.g. [webitel] user DND
+  DECLINE_TO_NOT_SUPPORTED = 13; // (603) calls not allowed to/by the Contact: e.g. [gate] (provider), [bot] without voice flow
 }
 
 // IM [ro]bot Identity
@@ -93,11 +134,14 @@ message UserIdentity {
   string id = 1; // im-contact.id.(UUID)
   string iss = 2; // Issuer of the Contact profile
   string sub = 3; // Contact's subject identifier at the Issuer
-  string app = 4; // [VIA] client.(app).id
+  // [app] removed: contact.application_id is the App the Contact was created VIA, only ;
+  // the same Contact may sign-in VIA the other App(s) ; see [ContactRequest.app].
+  reserved 4;
+  reserved "app";
   string type = 5; // Contact's prototype ; simplified issuer's code
   // settings
   bool do_not_call = 11; // Phone Calls [NOT] allowed ( by the end-User ) ?
-  bool push_originate = 12; // has VoIP PUSH device(-s) registered ?
+  bool push_originate = 12; // has VoIP PUSH device(-s) registered ? VIA the [ContactRequest.app], if given
 }
 
 // Webitel end-User Identity

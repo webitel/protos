@@ -199,6 +199,10 @@
     {
       "name": "webitel.im.service.thread.v1.Updates",
       "description": "Updates serves catch-up across all of the caller's threads."
+    },
+    {
+      "name": "webitel.im.service.voip.v1.Identity",
+      "description": "VoIP Identity service"
     }
   ],
   "consumes": [
@@ -4276,7 +4280,7 @@
           },
           {
             "name": "sort",
-            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"",
+            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nSupported keys include \"created_at\", \"updated_at\", \"subject\", \"name\"\n(the other participant's display name as seen by the caller; bots sort\nlast), \"joined_at\" (the caller's join time; threads without it sort last),\n\"channel_name\" and \"queue_name\".",
             "in": "query",
             "required": false,
             "type": "string"
@@ -4342,6 +4346,25 @@
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "queued",
+            "description": "Return only threads the caller received from a contact center queue and\nstill works on: the caller's membership carries a queue. Internal chats\nand threads whose task has ended (the agent was removed) are excluded.\nIgnored when false.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "q_scope",
+            "description": "Scope of the free-text query q. Default ALL keeps the existing behavior.\nCOUNTERPARTS matches q only against the other participants' display names\nas seen by the caller. Ignored when q is empty.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "THREAD_SEARCH_QUERY_SCOPE_ALL",
+              "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+            ],
+            "default": "THREAD_SEARCH_QUERY_SCOPE_ALL"
           }
         ],
         "tags": [
@@ -8631,6 +8654,15 @@
         "thread_id": {
           "type": "string",
           "description": "Thread identifier. Set by SearchLeft only, where id is the caller's\nmembership-period id and thread_id is the thread itself. Empty elsewhere: use id."
+        },
+        "joined_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "The caller's join time of the thread (Unix time, milliseconds): when the\ncaller's current membership started. 0 when the caller is not a member\n(e.g. a search by a caller with the \"im_read_all\" permission).\nSearch sorts by it with \"joined_at\" / \"-joined_at\"."
+        },
+        "last_content_msg": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage",
+          "description": "Last content message of the thread: the last message that is not a system\none. last_msg semantics are unchanged (it may be a system message).\nUnset when the thread has no content messages."
         }
       },
       "description": "Thread represents a thread (aka chat or conversation) entity."
@@ -8995,6 +9027,15 @@
         }
       },
       "description": "ThreadSearchCursorResponse marks where a thread search page stopped: the last\nreturned thread and its sort value at the time the page was read."
+    },
+    "webitel.im.api.gateway.v1.ThreadSearchQueryScope": {
+      "type": "string",
+      "enum": [
+        "THREAD_SEARCH_QUERY_SCOPE_ALL",
+        "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+      ],
+      "default": "THREAD_SEARCH_QUERY_SCOPE_ALL",
+      "description": "ThreadSearchQueryScope selects which thread members the free-text query q is matched against.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller."
     },
     "webitel.im.api.gateway.v1.ThreadSettings": {
       "type": "object",

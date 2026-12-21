@@ -31082,7 +31082,7 @@
           },
           {
             "type": "string",
-            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"",
+            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nSupported keys include \"created_at\", \"updated_at\", \"subject\", \"name\"\n(the other participant's display name as seen by the caller; bots sort\nlast), \"joined_at\" (the caller's join time; threads without it sort last),\n\"channel_name\" and \"queue_name\".",
             "name": "sort",
             "in": "query"
           },
@@ -31139,6 +31139,23 @@
             "type": "string",
             "description": "Sort value of that thread as returned in next_cursor. Unset when the\nthread had no value for the sort field (e.g. no queue).",
             "name": "cursor.value",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "description": "Return only threads the caller received from a contact center queue and\nstill works on: the caller's membership carries a queue. Internal chats\nand threads whose task has ended (the agent was removed) are excluded.\nIgnored when false.",
+            "name": "queued",
+            "in": "query"
+          },
+          {
+            "enum": [
+              "THREAD_SEARCH_QUERY_SCOPE_ALL",
+              "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+            ],
+            "type": "string",
+            "default": "THREAD_SEARCH_QUERY_SCOPE_ALL",
+            "description": "Scope of the free-text query q. Default ALL keeps the existing behavior.\nCOUNTERPARTS matches q only against the other participants' display names\nas seen by the caller. Ignored when q is empty.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+            "name": "q_scope",
             "in": "query"
           }
         ],
@@ -38490,7 +38507,8 @@
                 "auto_deletion_period",
                 "max_login_attempts",
                 "block_login_time",
-                "notification_display_timeout"
+                "notification_display_timeout",
+                "open_new_interaction_card"
               ],
               "type": "string"
             },
@@ -45127,6 +45145,13 @@
             "type": "boolean",
             "name": "enable",
             "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "[optional] new period from now; 0 means no expiry; absent keeps current",
+            "name": "expiry_days",
+            "in": "query"
           }
         ],
         "responses": {
@@ -45244,6 +45269,13 @@
           {
             "type": "boolean",
             "name": "enable",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "[optional] new period from now; 0 means no expiry; absent keeps current",
+            "name": "expiry_days",
             "in": "query"
           }
         ],
@@ -48168,8 +48200,8 @@
                         "$ref": "#/definitions/wfmAgentScheduleShiftPause"
                       }
                     },
-                    "planner_run_id": {
-                      "description": "Set by the server for a planner's shift: the planning run that wrote it.",
+                    "planning_job_id": {
+                      "description": "Set by the server for a planner's shift: the planning job that wrote it.",
                       "type": "string",
                       "format": "int64"
                     },
@@ -49682,6 +49714,69 @@
         }
       }
     },
+    "/wfm/lookups/working_schedules/{id}/plan": {
+      "post": {
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Queues planning and returns the job; writes refuse with storage.working_schedule.planning\nuntil it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,\nno_working_conditions; service.working_schedule.empty_forecast_calculation.",
+        "operationId": "WorkingScheduleService_PlanWorkingSchedule",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "etag": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmPlanWorkingScheduleResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Cancels the queued or running job. Refusals: storage.job.finished.",
+        "operationId": "WorkingScheduleService_CancelWorkingSchedulePlanning",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmCancelWorkingSchedulePlanningResponse"
+            }
+          }
+        }
+      }
+    },
     "/wfm/lookups/working_schedules/{id}/planned": {
       "get": {
         "tags": [
@@ -49829,7 +49924,7 @@
                       "format": "int64"
                     },
                     "etag": {
-                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
+                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
                       "type": "string"
                     },
                     "extra_skills": {
@@ -49839,6 +49934,12 @@
                         "type": "object",
                         "$ref": "#/definitions/wfmLookupEntity"
                       }
+                    },
+                    "has_shifts": {
+                      "type": "boolean"
+                    },
+                    "last_planning": {
+                      "$ref": "#/definitions/wfmPlanningJob"
                     },
                     "name": {
                       "type": "string"
@@ -59780,6 +59881,9 @@
           "type": "integer",
           "format": "int32"
         },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
+        },
         "variables": {
           "type": "object",
           "additionalProperties": {
@@ -63241,6 +63345,9 @@
           "type": "integer",
           "format": "int32"
         },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
+        },
         "updated_at": {
           "type": "string",
           "format": "int64"
@@ -63476,6 +63583,9 @@
           "type": "integer",
           "format": "int32"
         },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
+        },
         "variables": {
           "type": "object",
           "additionalProperties": {
@@ -63536,6 +63646,9 @@
           "type": "integer",
           "format": "int32"
         },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
+        },
         "variables": {
           "type": "object",
           "additionalProperties": {
@@ -63568,6 +63681,16 @@
           "format": "int32"
         }
       }
+    },
+    "engine.OutboundResourceType": {
+      "description": "- gateway: Through the SIP gateway (default)\n - app: To the Mobile Voice SDK application: the destination is the IM contact, no gateway required",
+      "type": "string",
+      "title": "How the outbound resource originates a call.",
+      "default": "gateway",
+      "enum": [
+        "gateway",
+        "app"
+      ]
     },
     "engine.OutboundResourceViewGroup": {
       "type": "object",
@@ -65772,7 +65895,8 @@
         "auto_deletion_period",
         "max_login_attempts",
         "block_login_time",
-        "notification_display_timeout"
+        "notification_display_timeout",
+        "open_new_interaction_card"
       ]
     },
     "engine.SystemSettingService.PatchSystemSettingBody": {
@@ -71283,6 +71407,10 @@
       "type": "object",
       "title": "InputStatusCondition message for inputting status condition data",
       "properties": {
+        "archived": {
+          "type": "boolean",
+          "title": "Archived status condition"
+        },
         "description": {
           "type": "string",
           "title": "Description of the status condition"
@@ -72030,6 +72158,10 @@
       "type": "object",
       "title": "StatusCondition message represents a status entity with metadata",
       "properties": {
+        "archived": {
+          "type": "boolean",
+          "title": "Archived status condition"
+        },
         "created_at": {
           "type": "string",
           "format": "int64",
@@ -76233,6 +76365,15 @@
           "description": "Unique thread identifier.",
           "type": "string"
         },
+        "joined_at": {
+          "description": "The caller's join time of the thread (Unix time, milliseconds): when the\ncaller's current membership started. 0 when the caller is not a member\n(e.g. a search by a caller with the \"im_read_all\" permission).\nSearch sorts by it with \"joined_at\" / \"-joined_at\".",
+          "type": "string",
+          "format": "int64"
+        },
+        "last_content_msg": {
+          "description": "Last content message of the thread: the last message that is not a system\none. last_msg semantics are unchanged (it may be a system message).\nUnset when the thread has no content messages.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage"
+        },
         "last_msg": {
           "description": "Last message of the linked thread.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage"
@@ -76661,6 +76802,15 @@
           "type": "string"
         }
       }
+    },
+    "webitel.im.api.gateway.v1.ThreadSearchQueryScope": {
+      "description": "ThreadSearchQueryScope selects which thread members the free-text query q is matched against.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+      "type": "string",
+      "default": "THREAD_SEARCH_QUERY_SCOPE_ALL",
+      "enum": [
+        "THREAD_SEARCH_QUERY_SCOPE_ALL",
+        "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+      ]
     },
     "webitel.im.api.gateway.v1.ThreadSettings": {
       "description": "ThreadDirectSettings defines settings\nspecific to direct (one-to-one) threads.",
@@ -82439,8 +82589,8 @@
             "$ref": "#/definitions/wfmAgentScheduleShiftPause"
           }
         },
-        "planner_run_id": {
-          "description": "Set by the server for a planner's shift: the planning run that wrote it.",
+        "planning_job_id": {
+          "description": "Set by the server for a planner's shift: the planning job that wrote it.",
           "type": "string",
           "format": "int64"
         },
@@ -82574,6 +82724,14 @@
         "start": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "wfmCancelWorkingSchedulePlanningResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
         }
       }
     },
@@ -83026,6 +83184,14 @@
         }
       }
     },
+    "wfmPlanWorkingScheduleResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
+        }
+      }
+    },
     "wfmPlannedDay": {
       "type": "object",
       "properties": {
@@ -83053,6 +83219,45 @@
           "format": "int64"
         }
       }
+    },
+    "wfmPlanningJob": {
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "created_by": {
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "error_id": {
+          "description": "Of a failed job: service.job.timeout, service.planning.forecast_procedure,\nservice.planning.forecast_format or service.job.failed.",
+          "type": "string"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "state": {
+          "$ref": "#/definitions/wfmPlanningJobState"
+        }
+      }
+    },
+    "wfmPlanningJobState": {
+      "type": "string",
+      "default": "PLANNING_JOB_STATE_UNSPECIFIED",
+      "enum": [
+        "PLANNING_JOB_STATE_UNSPECIFIED",
+        "PLANNING_JOB_STATE_QUEUED",
+        "PLANNING_JOB_STATE_RUNNING",
+        "PLANNING_JOB_STATE_DONE",
+        "PLANNING_JOB_STATE_FAILED",
+        "PLANNING_JOB_STATE_CANCELED"
+      ]
     },
     "wfmReadAgentAbsenceResponse": {
       "type": "object",
@@ -83509,7 +83714,7 @@
     "wfmViolation": {
       "description": "A WFM error has the body {\"id\", \"code\", \"status\", \"detail\"}. Errors are told apart by id, not\nby HTTP status: 400 is both a validation error and a business refusal, 409 both a version\nconflict and a duplicate. detail is a fallback text for people; a refusal with violations\nputs JSON there instead: {\"text\": \"...\", \"violations\": [Violation, ...]}, with the field names\nof this API.\n\nCommon to every WFM method: interceptor.validate (400) - an invalid request;\ninterceptor.auth.license and interceptor.auth.permission (403) - no WFM license or no right on\nthe object class; service.agent.access (403) - no access to the agent, never 404;\ndbsql.query.no_rows (404) - the record is gone; storage.working_schedule.archived (400) - a\nwrite to an archived schedule, which is read-only. After a version conflict (409) the record\nhas to be read again.",
       "type": "object",
-      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date",
+      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date\n  storage.working_schedule.no_working_conditions - the agent has no working conditions; no date",
       "properties": {
         "agent": {
           "description": "Absent when the rule is about the schedule as a whole.",
@@ -83644,7 +83849,7 @@
           "format": "int64"
         },
         "etag": {
-          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
+          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
           "type": "string"
         },
         "extra_skills": {
@@ -83655,9 +83860,15 @@
             "$ref": "#/definitions/wfmLookupEntity"
           }
         },
+        "has_shifts": {
+          "type": "boolean"
+        },
         "id": {
           "type": "string",
           "format": "int64"
+        },
+        "last_planning": {
+          "$ref": "#/definitions/wfmPlanningJob"
         },
         "name": {
           "type": "string"
@@ -84127,6 +84338,10 @@
     {
       "description": "Updates serves catch-up across all of the caller's threads.",
       "name": "webitel.im.service.thread.v1.Updates"
+    },
+    {
+      "description": "VoIP Identity service",
+      "name": "webitel.im.service.voip.v1.Identity"
     },
     {
       "description": "Retrieval serves read-only search and lookup over the knowledge base for\nagents (search/resolve/suggest) and bots (semantic_search/menu).\nAll endpoints return an empty list with HTTP 200 on no match, never an error.",

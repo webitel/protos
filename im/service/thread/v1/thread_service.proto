@@ -208,6 +208,16 @@ message Thread {
   // Thread identifier. Set by SearchLeft only, where id is the member's
   // membership-period (thread_dialog) id and thread_id is the thread itself. Empty elsewhere: use id.
   string thread_id = 24;
+
+  // The caller's (self_id) join time of the thread (Unix time, milliseconds):
+  // when the caller's current membership started. 0 when the caller is not a
+  // member (e.g. system_call search). Sortable: "joined_at" / "-joined_at".
+  int64 joined_at = 25;
+
+  // Last content message of the thread: the last message that is not a system
+  // one. last_msg semantics are unchanged (it may be a system message).
+  // Unset when the thread has no content messages.
+  webitel.im.service.thread.v1.HistoryMessage last_content_msg = 26;
 }
 
 //#endregion
@@ -306,6 +316,27 @@ message ThreadSearchRequest {
   // Keyset pagination: next_cursor of the previous response. Unset starts from
   // the first page. Must come from a search with the same sort.
   ThreadSearchCursorRequest cursor = 17;
+
+  // Restrict results to threads the caller (self_id) received from a contact
+  // center queue: the caller's active membership carries a queue.
+  // Ignored when false.
+  bool queued = 18;
+
+  // Scope of the free-text query q. Default ALL keeps the existing behavior.
+  // COUNTERPARTS matches q only against the other participants' display names
+  // as seen by the caller. Ignored when q is empty.
+  ThreadSearchQueryScope q_scope = 19;
+}
+
+// ThreadSearchQueryScope selects which thread members the free-text query q is matched against.
+enum ThreadSearchQueryScope {
+  // Default: q is matched against the whole thread (subject, all members, variables).
+  THREAD_SEARCH_QUERY_SCOPE_ALL = 0;
+  // q is matched only against the other participants of the thread (not the
+  // caller), by the display name the caller sees for them. Subject, variables
+  // and the caller's own name are not matched. Real name, username or phone of
+  // a participant are never matched when they are hidden from the caller.
+  THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS = 1;
 }
 
 // ThreadSearchCursorRequest marks where the previous thread search page stopped.

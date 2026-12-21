@@ -308,6 +308,17 @@ message Thread {
   // Thread identifier. Set by SearchLeft only, where id is the caller's
   // membership-period id and thread_id is the thread itself. Empty elsewhere: use id.
   string thread_id = 22;
+
+  // The caller's join time of the thread (Unix time, milliseconds): when the
+  // caller's current membership started. 0 when the caller is not a member
+  // (e.g. a search by a caller with the "im_read_all" permission).
+  // Search sorts by it with "joined_at" / "-joined_at".
+  int64 joined_at = 23;
+
+  // Last content message of the thread: the last message that is not a system
+  // one. last_msg semantics are unchanged (it may be a system message).
+  // Unset when the thread has no content messages.
+  HistoryMessage last_content_msg = 24;
 }
 
 // ThreadChannel describes the channel a thread came in through.
@@ -384,6 +395,10 @@ message ThreadSearchRequest {
   // Sorting field.
   // Optional "+" or "-" prefix indicates ascending or descending order.
   // Example: "-created_at", "subject"
+  // Supported keys include "created_at", "updated_at", "subject", "name"
+  // (the other participant's display name as seen by the caller; bots sort
+  // last), "joined_at" (the caller's join time; threads without it sort last),
+  // "channel_name" and "queue_name".
   string sort = 7 [
     (buf.validate.field).string.pattern = "^[+-]?[a-z_]+$",
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
@@ -420,6 +435,28 @@ message ThreadSearchRequest {
   // again, so merge pages by id. The cursor is bound to sort: changing sort,
   // filters or q requires starting over without a cursor.
   ThreadSearchCursorRequest cursor = 14;
+
+  // Return only threads the caller received from a contact center queue and
+  // still works on: the caller's membership carries a queue. Internal chats
+  // and threads whose task has ended (the agent was removed) are excluded.
+  // Ignored when false.
+  bool queued = 15;
+
+  // Scope of the free-text query q. Default ALL keeps the existing behavior.
+  // COUNTERPARTS matches q only against the other participants' display names
+  // as seen by the caller. Ignored when q is empty.
+  ThreadSearchQueryScope q_scope = 16;
+}
+
+// ThreadSearchQueryScope selects which thread members the free-text query q is matched against.
+enum ThreadSearchQueryScope {
+  // Default: q is matched against the whole thread (subject, all members, variables).
+  THREAD_SEARCH_QUERY_SCOPE_ALL = 0;
+  // q is matched only against the other participants of the thread (not the
+  // caller), by the display name the caller sees for them. Subject, variables
+  // and the caller's own name are not matched. Real name, username or phone of
+  // a participant are never matched when they are hidden from the caller.
+  THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS = 1;
 }
 
 // ThreadSearchCursorRequest marks where the previous thread search page stopped.
