@@ -56903,6 +56903,10 @@
           "type": "integer",
           "format": "int32"
         },
+        "description": {
+          "description": "Queue description; returned only when requested in fields.",
+          "type": "string"
+        },
         "enabled": {
           "description": "Indicates whether the queue is enabled.",
           "type": "boolean"
@@ -57649,6 +57653,13 @@
     "engine.AgentStatusStatisticItem": {
       "type": "object",
       "properties": {
+        "activity_types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.AgentStatusStatisticItem.ActivityType"
+          }
+        },
         "agent_id": {
           "type": "integer",
           "format": "int32"
@@ -57669,6 +57680,10 @@
         },
         "extension": {
           "type": "string"
+        },
+        "last_month_score": {
+          "description": "Audit rates of the last 30 days, whatever the requested time.",
+          "$ref": "#/definitions/engine.AgentStatusStatisticItem.Score"
         },
         "name": {
           "type": "string"
@@ -57730,11 +57745,49 @@
         "team": {
           "$ref": "#/definitions/engine.Lookup"
         },
+        "team_admin": {
+          "description": "Team admins (agent id).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.Lookup"
+          }
+        },
         "user": {
           "$ref": "#/definitions/engine.Lookup"
         },
         "user_deactivated": {
           "type": "boolean"
+        }
+      }
+    },
+    "engine.AgentStatusStatisticItem.ActivityType": {
+      "description": "Seconds spent online with a given online status within the requested time.",
+      "type": "object",
+      "properties": {
+        "duration": {
+          "type": "string",
+          "format": "int64"
+        },
+        "status": {
+          "$ref": "#/definitions/engine.Lookup"
+        }
+      }
+    },
+    "engine.AgentStatusStatisticItem.Score": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "string",
+          "format": "int64"
+        },
+        "optional_avg": {
+          "type": "number",
+          "format": "float"
+        },
+        "required_avg": {
+          "type": "number",
+          "format": "float"
         }
       }
     },
