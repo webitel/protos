@@ -187,6 +187,18 @@ message SearchAgentStatusStatisticItemRequest {
 }
 
 message AgentStatusStatisticItem {
+  // Seconds spent online with a given online status within the requested time.
+  message ActivityType {
+    Lookup status = 1;
+    int64 duration = 2;
+  }
+
+  message Score {
+    float required_avg = 1;
+    float optional_avg = 2;
+    int64 count = 3;
+  }
+
   int32 agent_id = 1;
   string name = 2;
   string status = 3;
@@ -214,6 +226,12 @@ message AgentStatusStatisticItem {
   string status_comment = 21;
   bool screen_control = 22;
   bool user_deactivated = 23;
+
+  // Team admins (agent id).
+  repeated Lookup team_admin = 24;
+  // Audit rates of the last 30 days, whatever the requested time.
+  Score last_month_score = 25;
+  repeated ActivityType activity_types = 26;
 }
 
 message SearchPauseCauseForAgentRequest {
@@ -485,6 +503,9 @@ message AgentInQueue {
 
   // Maximum number of members allowed in the queue.
   int32 max_member_limit = 10;
+
+  // Queue description; returned only when requested in fields.
+  string description = 11;
 }
 
 // ListAgentInQueue contains search results
