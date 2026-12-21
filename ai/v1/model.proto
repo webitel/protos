@@ -9,17 +9,6 @@ import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
 import "v1/common.proto";
 
-// ModelClass is the pricing / capability tier of a catalog model.
-enum ModelClass {
-  MODEL_CLASS_UNSPECIFIED = 0;
-  // Lowest-cost / smallest models.
-  MODEL_CLASS_LITE = 1;
-  // Balanced latency and quality.
-  MODEL_CLASS_FLASH = 2;
-  // Highest capability / premium models.
-  MODEL_CLASS_PRO = 3;
-}
-
 // UnitType is the primary billable unit for usage of a model.
 // Secondary usage metrics (chunks, session wall time, …) go to usage meta, not here.
 enum UnitType {
@@ -74,8 +63,6 @@ message Model {
   CapabilityType type = 4;
   // Vendor model id (e.g. gpt-4o, gemini-2.0-flash).
   string name = 5;
-  // Pricing / capability class.
-  ModelClass class = 6;
   // Primary billable unit for usage.
   UnitType unit_type = 7;
   // Capability flags and metadata.
@@ -90,19 +77,17 @@ message ListModelsRequest {
   int32 size = 1 [(buf.validate.field).int32 = {gte: 0, lte: 100}];
   // Page number, starting from 1. Empty returns the first page.
   int32 page = 2 [(buf.validate.field).int32.gte = 0];
-  // Fields to return. Empty returns id, provider, tier, type, name, class, unit_type.
+  // Fields to return. Empty returns id, provider, tier, type, name, unit_type.
   repeated string fields = 3;
-  // Comma-separated fields, "-" for descending: provider, name, type, class.
+  // Comma-separated fields, "-" for descending: provider, name, type.
   // Default: provider,name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.
   string sort = 4;
   // Optional provider filter.
   string provider = 5;
   // Tiers to include; empty means any. Values are OR-ed.
-  repeated Tier tiers = 6 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  repeated Tier tiers = 6 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
   // Types to include; empty means any. Values are OR-ed.
-  repeated CapabilityType types = 7 [(buf.validate.field).repeated.items.enum.defined_only = true];
-  // Classes to include; empty means any. Values are OR-ed.
-  repeated ModelClass classes = 8 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  repeated CapabilityType types = 7 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
 }
 
 // ListModelsResponse is a page of catalog models.

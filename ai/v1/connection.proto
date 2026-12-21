@@ -144,14 +144,14 @@ message Connection {
   // Output only. Owning domain id.
   int64 domain_id = 2;
   // Required. Human-readable name unique within the domain.
-  string name = 3;
+  string name = 3 [(buf.validate.field).string.max_len = 255];
   // Immutable. Provider name (openai, gemini, anthropic, …).
-  string provider = 4;
+  string provider = 4 [(buf.validate.field).string.max_len = 64];
   // Immutable. Vendor API surface.
-  Tier tier = 5;
+  Tier tier = 5 [(buf.validate.field).enum.defined_only = true];
   // Immutable. Credential ownership mode.
   // Current version: create accepts CONNECTION_MODE_BYOK only; RESOLD and BYOM are reserved for later versions.
-  ConnectionMode mode = 6;
+  ConnectionMode mode = 6 [(buf.validate.field).enum.defined_only = true];
   // Network endpoint (Azure / custom); empty when unused. Must be http(s) when set.
   string base_url = 7 [
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
@@ -162,12 +162,14 @@ message Connection {
       expression: "this.startsWith('https://') || this.startsWith('http://')"
     }
   ];
-  // Cloud region (Vertex); empty for most consumer APIs.
-  // Kept on Connection with zero_retention: both describe the account/key/project endpoint.
-  string region = 8;
-  // Whether the connection requires zero-retention capable models.
-  // Kept on Connection: residency/ZDR posture belongs to the credentials endpoint, not a single profile.
-  bool zero_retention = 9;
+  // Data residency region understood by the provider adapter; empty when the provider has no region setting.
+  // Accepted values depend on the provider and are validated by the service.
+  // Lowercase letters, digits and hyphens only.
+  string region = 8 [
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).string.max_len = 64,
+    (buf.validate.field).string.pattern = "^[a-z][a-z0-9-]*$"
+  ];
   // Output only. Whether the connection accepts new use; changed via Enable/Disable.
   bool enabled = 10;
   // Credential payload. Unset oneof means no vendor secret (reserved for future BYOM-none).
@@ -201,11 +203,11 @@ message ListConnectionsRequest {
   // Search by name. * matches any characters.
   string q = 5;
   // Optional provider filter.
-  string provider = 6;
+  string provider = 6 [(buf.validate.field).string.max_len = 64];
   // Modes to include; empty means any. Values are OR-ed.
-  repeated ConnectionMode modes = 7 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  repeated ConnectionMode modes = 7 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
   // Tiers to include; empty means any. Values are OR-ed.
-  repeated Tier tiers = 8 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  repeated Tier tiers = 8 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
   // Filter by enabled. Unset returns both.
   optional bool enabled = 9;
 }
@@ -220,7 +222,7 @@ message ListConnectionsResponse {
 // GetConnectionRequest selects a connection by id.
 message GetConnectionRequest {
   string id = 1 [(buf.validate.field).string.uuid = true];
-  // Fields to return. Empty returns id, name, provider, tier, mode, enabled, base_url, region, zero_retention.
+  // Fields to return. Empty returns id, name, provider, tier, mode, enabled, base_url, region.
   repeated string fields = 2;
 }
 

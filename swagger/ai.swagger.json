@@ -1,7 +1,7 @@
 {
   "swagger": "2.0",
   "info": {
-    "title": "general.proto",
+    "title": "v1/common.proto",
     "version": "version not set"
   },
   "tags": [
@@ -196,7 +196,7 @@
           },
           {
             "name": "fields",
-            "description": "Fields to return. Empty returns id, name, provider, tier, mode, enabled, base_url, region, zero_retention.",
+            "description": "Fields to return. Empty returns id, name, provider, tier, mode, enabled, base_url, region.",
             "in": "query",
             "required": false,
             "type": "array",
@@ -374,7 +374,7 @@
           },
           {
             "name": "fields",
-            "description": "Fields to return. Empty returns id, provider, tier, type, name, class, unit_type.",
+            "description": "Fields to return. Empty returns id, provider, tier, type, name, unit_type.",
             "in": "query",
             "required": false,
             "type": "array",
@@ -385,7 +385,7 @@
           },
           {
             "name": "sort",
-            "description": "Comma-separated fields, \"-\" for descending: provider, name, type, class.\nDefault: provider,name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.",
+            "description": "Comma-separated fields, \"-\" for descending: provider, name, type.\nDefault: provider,name. Unknown fields yield INVALID_ARGUMENT. Server appends id as tie-breaker.",
             "in": "query",
             "required": false,
             "type": "string"
@@ -429,23 +429,6 @@
                 "CAPABILITY_TYPE_EMBEDDING",
                 "CAPABILITY_TYPE_REALTIME",
                 "CAPABILITY_TYPE_RERANKER"
-              ]
-            },
-            "collectionFormat": "multi"
-          },
-          {
-            "name": "classes",
-            "description": "Classes to include; empty means any. Values are OR-ed.\n\n - MODEL_CLASS_LITE: Lowest-cost / smallest models.\n - MODEL_CLASS_FLASH: Balanced latency and quality.\n - MODEL_CLASS_PRO: Highest capability / premium models.",
-            "in": "query",
-            "required": false,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "MODEL_CLASS_UNSPECIFIED",
-                "MODEL_CLASS_LITE",
-                "MODEL_CLASS_FLASH",
-                "MODEL_CLASS_PRO"
               ]
             },
             "collectionFormat": "multi"
@@ -591,7 +574,7 @@
           },
           {
             "name": "states",
-            "description": "States to include; empty means any (archived excluded unless listed). Values are OR-ed.\n\n - PROFILE_STATE_ACTIVE: Profile is selectable for Resolve and defaults.\n - PROFILE_STATE_DISABLED: Profile is kept but excluded from Resolve defaults.\n - PROFILE_STATE_ARCHIVED: Soft-deleted; not returned in default listings.",
+            "description": "States to include; empty means any (archived excluded unless listed). Values are OR-ed.\n\n - PROFILE_STATE_ACTIVE: Profile is selectable for use and as a default.\n - PROFILE_STATE_DISABLED: Profile is kept but not selectable and excluded from defaults.\n - PROFILE_STATE_ARCHIVED: Soft-deleted; not returned in default listings.",
             "in": "query",
             "required": false,
             "type": "array",
@@ -1016,11 +999,7 @@
         },
         "region": {
           "type": "string",
-          "description": "Cloud region (Vertex); empty for most consumer APIs.\nKept on Connection with zero_retention: both describe the account/key/project endpoint."
-        },
-        "zero_retention": {
-          "type": "boolean",
-          "description": "Whether the connection requires zero-retention capable models.\nKept on Connection: residency/ZDR posture belongs to the credentials endpoint, not a single profile."
+          "description": "Data residency region understood by the provider adapter; empty when the provider has no region setting.\nAccepted values depend on the provider and are validated by the service.\nLowercase letters, digits and hyphens only."
         },
         "enabled": {
           "type": "boolean",
@@ -1080,6 +1059,31 @@
       "type": "object",
       "description": "EnableConnectionRequest enables a connection."
     },
+    "webitel.ai.v1.ContentCapture": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/webitel.ai.v1.ContentCaptureMode",
+          "description": "Required. Which calls are captured."
+        },
+        "ttl_days": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Required. Days the captured content is kept before it is erased. The upper bound is not set yet."
+        }
+      },
+      "description": "ContentCapture lets Hub store the request and response content of a profile's calls, for debugging."
+    },
+    "webitel.ai.v1.ContentCaptureMode": {
+      "type": "string",
+      "enum": [
+        "CONTENT_CAPTURE_MODE_UNSPECIFIED",
+        "CONTENT_CAPTURE_MODE_ALL",
+        "CONTENT_CAPTURE_MODE_ERRORS"
+      ],
+      "default": "CONTENT_CAPTURE_MODE_UNSPECIFIED",
+      "description": "ContentCaptureMode selects which calls have their content captured.\n\n - CONTENT_CAPTURE_MODE_ALL: Capture the content of every call.\n - CONTENT_CAPTURE_MODE_ERRORS: Capture the content only of failed calls."
+    },
     "webitel.ai.v1.CreateConnectionResponse": {
       "type": "object",
       "properties": {
@@ -1097,6 +1101,20 @@
         }
       },
       "description": "CreateProfileResponse wraps the created profile."
+    },
+    "webitel.ai.v1.DataPolicy": {
+      "type": "object",
+      "properties": {
+        "provider_storage_disabled": {
+          "type": "boolean",
+          "description": "Ask the provider not to store the data of this profile's calls, and do not use provider features that store data."
+        },
+        "content_capture": {
+          "$ref": "#/definitions/webitel.ai.v1.ContentCapture",
+          "description": "Hub-side capture of call content. Unset means Hub does not store content."
+        }
+      },
+      "description": "DataPolicy is the data handling policy of a profile.\nIt is a request, not a guarantee: zero retention and data residency are granted by the provider."
     },
     "webitel.ai.v1.DisableConnectionResponse": {
       "type": "object",
@@ -1263,10 +1281,6 @@
           "type": "string",
           "description": "Vendor model id (e.g. gpt-4o, gemini-2.0-flash)."
         },
-        "class": {
-          "$ref": "#/definitions/webitel.ai.v1.ModelClass",
-          "description": "Pricing / capability class."
-        },
         "unit_type": {
           "$ref": "#/definitions/webitel.ai.v1.UnitType",
           "description": "Primary billable unit for usage."
@@ -1281,17 +1295,6 @@
         }
       },
       "description": "Model is a global catalog entry for a vendor model."
-    },
-    "webitel.ai.v1.ModelClass": {
-      "type": "string",
-      "enum": [
-        "MODEL_CLASS_UNSPECIFIED",
-        "MODEL_CLASS_LITE",
-        "MODEL_CLASS_FLASH",
-        "MODEL_CLASS_PRO"
-      ],
-      "default": "MODEL_CLASS_UNSPECIFIED",
-      "description": "ModelClass is the pricing / capability tier of a catalog model.\n\n - MODEL_CLASS_LITE: Lowest-cost / smallest models.\n - MODEL_CLASS_FLASH: Balanced latency and quality.\n - MODEL_CLASS_PRO: Highest capability / premium models."
     },
     "webitel.ai.v1.ModelSource": {
       "type": "string",
@@ -1334,11 +1337,6 @@
           "$ref": "#/definitions/general.UUIDLookup",
           "description": "Required. Catalog model this profile uses."
         },
-        "model_class": {
-          "$ref": "#/definitions/webitel.ai.v1.ModelClass",
-          "description": "Output only. Pricing class copied from the catalog model on save.",
-          "readOnly": true
-        },
         "state": {
           "$ref": "#/definitions/webitel.ai.v1.ProfileState",
           "description": "Output only. Lifecycle state; changed via Enable/Disable/Archive.",
@@ -1350,11 +1348,11 @@
         },
         "fallback_profile": {
           "$ref": "#/definitions/general.UUIDLookup",
-          "description": "Optional one-hop fallback profile; empty when unset."
+          "description": "Optional fallback profile, used when a call on this profile fails; empty when unset.\nMust be active, in the same domain, of the same type, with a data_policy not weaker than this profile's.\nFallback depth is one level. A violation returns FAILED_PRECONDITION."
         },
         "params": {
           "type": "object",
-          "description": "Provider-specific runtime params (free-form; schema may overlay)."
+          "description": "Provider-neutral model parameters, mapped by the adapter to the provider's API: llm: temperature, max_output_tokens; tts: voice, language.\nAnything else provider-specific goes to provider_options."
         },
         "limits": {
           "$ref": "#/definitions/webitel.ai.v1.ProfileLimits",
@@ -1363,11 +1361,15 @@
         "embedding_dimensions": {
           "type": "integer",
           "format": "int32",
-          "description": "Embedding vector size; required when type is embedding, else 0."
+          "description": "Embedding vector size; required when type is embedding, else 0.\nOn update it is checked against the stored profile type."
         },
         "provider_options": {
           "type": "object",
-          "description": "Provider-specific options blob."
+          "description": "Provider-specific options in a section per vendor, e.g. {\"gemini\": {...}}; keys are validated against the vendor's allowlist."
+        },
+        "data_policy": {
+          "$ref": "#/definitions/webitel.ai.v1.DataPolicy",
+          "description": "Data handling policy. Unset means the provider is not asked to disable storage and Hub does not store content."
         },
         "created_at": {
           "type": "string",
@@ -1397,25 +1399,10 @@
     "webitel.ai.v1.ProfileLimits": {
       "type": "object",
       "properties": {
-        "max_session_minutes": {
+        "max_session_min": {
           "type": "integer",
           "format": "int32",
           "description": "Maximum session length in minutes; 0 means unset / no cap."
-        },
-        "max_tokens_per_request": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Maximum tokens per provider request; 0 means unset / no cap."
-        },
-        "max_concurrent_sessions": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Maximum concurrent sessions; 0 means unset / no cap."
-        },
-        "daily_cap": {
-          "type": "integer",
-          "format": "int32",
-          "description": "Daily usage cap in the model's unit_type; 0 means unset / no cap."
         }
       },
       "description": "ProfileLimits are runtime caps enforced by the service for every profile."
@@ -1441,7 +1428,7 @@
         "PROFILE_STATE_ARCHIVED"
       ],
       "default": "PROFILE_STATE_UNSPECIFIED",
-      "description": "ProfileState is the lifecycle state of a profile.\n\n - PROFILE_STATE_ACTIVE: Profile is selectable for Resolve and defaults.\n - PROFILE_STATE_DISABLED: Profile is kept but excluded from Resolve defaults.\n - PROFILE_STATE_ARCHIVED: Soft-deleted; not returned in default listings."
+      "description": "ProfileState is the lifecycle state of a profile.\n\n - PROFILE_STATE_ACTIVE: Profile is selectable for use and as a default.\n - PROFILE_STATE_DISABLED: Profile is kept but not selectable and excluded from defaults.\n - PROFILE_STATE_ARCHIVED: Soft-deleted; not returned in default listings."
     },
     "webitel.ai.v1.Tier": {
       "type": "string",

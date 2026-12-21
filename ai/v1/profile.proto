@@ -9,14 +9,13 @@ import "general.proto";
 import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
 import "v1/common.proto";
-import "v1/model.proto";
 
 // ProfileState is the lifecycle state of a profile.
 enum ProfileState {
   PROFILE_STATE_UNSPECIFIED = 0;
-  // Profile is selectable for Resolve and defaults.
+  // Profile is selectable for use and as a default.
   PROFILE_STATE_ACTIVE = 1;
-  // Profile is kept but excluded from Resolve defaults.
+  // Profile is kept but not selectable and excluded from defaults.
   PROFILE_STATE_DISABLED = 2;
   // Soft-deleted; not returned in default listings.
   PROFILE_STATE_ARCHIVED = 3;
@@ -25,13 +24,33 @@ enum ProfileState {
 // ProfileLimits are runtime caps enforced by the service for every profile.
 message ProfileLimits {
   // Maximum session length in minutes; 0 means unset / no cap.
-  int32 max_session_minutes = 1;
-  // Maximum tokens per provider request; 0 means unset / no cap.
-  int32 max_tokens_per_request = 2;
-  // Maximum concurrent sessions; 0 means unset / no cap.
-  int32 max_concurrent_sessions = 3;
-  // Daily usage cap in the model's unit_type; 0 means unset / no cap.
-  int32 daily_cap = 4;
+  int32 max_session_min = 1 [(buf.validate.field).int32.gte = 0];
+}
+
+// ContentCaptureMode selects which calls have their content captured.
+enum ContentCaptureMode {
+  CONTENT_CAPTURE_MODE_UNSPECIFIED = 0;
+  // Capture the content of every call.
+  CONTENT_CAPTURE_MODE_ALL = 1;
+  // Capture the content only of failed calls.
+  CONTENT_CAPTURE_MODE_ERRORS = 2;
+}
+
+// ContentCapture lets Hub store the request and response content of a profile's calls, for debugging.
+message ContentCapture {
+  // Required. Which calls are captured.
+  ContentCaptureMode mode = 1 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+  // Required. Days the captured content is kept before it is erased. The upper bound is not set yet.
+  int32 ttl_days = 2 [(buf.validate.field).int32.gte = 1];
+}
+
+// DataPolicy is the data handling policy of a profile.
+// It is a request, not a guarantee: zero retention and data residency are granted by the provider.
+message DataPolicy {
+  // Ask the provider not to store the data of this profile's calls, and do not use provider features that store data.
+  bool provider_storage_disabled = 1;
+  // Hub-side capture of call content. Unset means Hub does not store content.
+  ContentCapture content_capture = 2;
 }
 
 // ProfileService manages AI profiles bound to a connection.
@@ -103,28 +122,32 @@ message Profile {
   // Immutable. Bound connection.
   general.UUIDLookup connection = 3;
   // Required. Human-readable name unique within the domain.
-  string name = 4;
+  string name = 4 [(buf.validate.field).string.max_len = 255];
   // Immutable. Capability class of the profile.
-  CapabilityType type = 5;
+  CapabilityType type = 5 [(buf.validate.field).enum.defined_only = true];
   // Required. Catalog model this profile uses.
   general.UUIDLookup model = 6;
-  // Output only. Pricing class copied from the catalog model on save.
-  ModelClass model_class = 7;
   // Output only. Lifecycle state; changed via Enable/Disable/Archive.
   ProfileState state = 8;
   // Whether this profile is the active default for its type in the domain.
   // When set true, the service clears default on any other active profile of the same type.
   bool default = 9;
-  // Optional one-hop fallback profile; empty when unset.
+  // Optional fallback profile, used when a call on this profile fails; empty when unset.
+  // Must be active, in the same domain, of the same type, with a data_policy not weaker than this profile's.
+  // Fallback depth is one level. A violation returns FAILED_PRECONDITION.
   general.UUIDLookup fallback_profile = 10;
-  // Provider-specific runtime params (free-form; schema may overlay).
+  // Provider-neutral model parameters, mapped by the adapter to the provider's API: llm: temperature, max_output_tokens; tts: voice, language.
+  // Anything else provider-specific goes to provider_options.
   google.protobuf.Struct params = 11;
   // Runtime limits enforced by the service.
   ProfileLimits limits = 12;
   // Embedding vector size; required when type is embedding, else 0.
+  // On update it is checked against the stored profile type.
   int32 embedding_dimensions = 13;
-  // Provider-specific options blob.
+  // Provider-specific options in a section per vendor, e.g. {"gemini": {...}}; keys are validated against the vendor's allowlist.
   google.protobuf.Struct provider_options = 14;
+  // Data handling policy. Unset means the provider is not asked to disable storage and Hub does not store content.
+  DataPolicy data_policy = 15;
   // Output only. Creation time, Unix ms.
   int64 created_at = 20;
   // Output only. Last update time, Unix ms.
@@ -149,11 +172,11 @@ message ListProfilesRequest {
   // Search by name. * matches any characters.
   string q = 5;
   // Connection ids to include; empty means any. Values are OR-ed.
-  repeated string connection_ids = 6 [(buf.validate.field).repeated.items.string.uuid = true];
+  repeated string connection_ids = 6 [(buf.validate.field).repeated = {max_items: 100, items: {string: {uuid: true}}}];
   // Types to include; empty means any. Values are OR-ed.
-  repeated CapabilityType types = 7 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  repeated CapabilityType types = 7 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
   // States to include; empty means any (archived excluded unless listed). Values are OR-ed.
-  repeated ProfileState states = 8 [(buf.validate.field).repeated.items.enum.defined_only = true];
+  repeated ProfileState states = 8 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
   // Filter by default flag. Unset returns both.
   optional bool default = 9;
 }
@@ -216,12 +239,6 @@ message CreateProfileResponse {
 
 // UpdateProfileRequest wraps the profile id and updated fields.
 message UpdateProfileRequest {
-  option (buf.validate.message).cel = {
-    id: "ai.profile.update_embedding_dimensions"
-    message: "embedding_dimensions is required when type is EMBEDDING"
-    // CEL enums are ints; 4 = CAPABILITY_TYPE_EMBEDDING.
-    expression: "this.profile.type != 4 || this.profile.embedding_dimensions > 0"
-  };
   string id = 1 [(buf.validate.field).string.uuid = true];
   Profile profile = 2 [(buf.validate.field).required = true];
   // Temporary. Names of the fields present in the JSON body, filled by the gateway.
