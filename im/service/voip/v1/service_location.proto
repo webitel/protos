@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package webitel.im.service.voip.v1;
+
+import "google/rpc/status.proto";
+import "service/voip/v1/peer.proto";
+
+option go_package = "github.com/webitel/im-delivery-service/gen/go/voip/v1;voip";
+
+// VoIP Location service ; wakes up the IM end-User device(s) to (re-)REGISTER
+// the SIP location, so the incoming call can be routed (forked) to.
+service Location {
+  // Wake up the IM end-User device(s) on the incoming call ;
+  // VoIP PUSH: APNs PushKit (CallKit) / FCM high priority data message.
+  // Non-blocking: returns once sent ; awaiting the device SIP REGISTER is the SIP proxy's job.
+  // See [Identity.GetContact] [UserIdentity.push_originate] to check whether to.
+  rpc PushOriginate(PushOriginateRequest) returns (BatchPushResponse);
+
+  // Dismiss the incoming call on the device(s) ; regular (NOT VoIP) PUSH:
+  // APNs PushKit VoIP PUSH MUST always report the (new) call to the CallKit.
+  rpc PushCancel(PushCancelRequest) returns (BatchPushResponse);
+
+  // https://core.telegram.org/methods#working-with-voip-calls
+  // https://core.telegram.org/api/calls#one-to-one-calls
+  // https://core.telegram.org/api/end-to-end/voice-calls
+}
+
+// Request to PUSH notify the IM end-User device(s) about the incoming call.
+message PushOriginateRequest {
+  // Business [D]omain [C]omponent IDentifier
+  int64 dc = 1;
+  // Callee ; REQUIRED ; IM end-User ONLY:
+  // - [id]         : all the VoIP PUSH devices of the Contact ;
+  // - [user]       : the devices signed-in VIA the [app] only ; [app] unset - any ;
+  // - [session_id] : the device (session) only.
+  // TODO: group (thread) calls
+  InputPeer to = 2;
+  // Caller ; display ONLY: NOT authorized, NOT resolved ;
+  // from the trusted source (SIP proxy) ; the call policy is applied before.
+  CallerId from = 3;
+
+  // Call identifier (UUID) ; REQUIRED ; idempotency key ; the CallKit call UUID ;
+  // MUST be given to the SIP INVITE (X-Webitel-Uuid) as well, for the device
+  // to match the PUSH with the call, and to the [PushCancelRequest.call_id].
+  string call_id = 11;
+  // Ring timeout (seconds) ; the PUSH TTL ;
+  // the late delivered PUSH is dropped by the device.
+  int32 timeout = 12;
+  // Video call requested.
+  bool video = 13;
+
+  // Extra payload ; mind the PUSH size limits (APNs / FCM ~4KB).
+  map<string, string> var = 21;
+}
+
+// Request to PUSH notify the IM end-User device(s) the incoming call is over.
+message PushCancelRequest {
+  // Business [D]omain [C]omponent IDentifier
+  int64 dc = 1;
+  // Callee ; REQUIRED ; the same as the [PushOriginateRequest.to].
+  InputPeer to = 2;
+
+  // [PushOriginateRequest.call_id] ; REQUIRED.
+  string call_id = 11;
+  // Why the call is cancelled ; drives the device UI.
+  CancelReason reason = 12;
+
+  // Device (session) that answered / declined the call ; skipped ; OPTIONAL.
+  string except_session_id = 21;
+}
+
+// The caller identification to display (incoming call UI) and to call back.
+message CallerId {
+  // IM Contact of the caller, if any: im-contact.id (UUID) -or- AOR base64url(im-contact.id) ;
+  // the app resolves its own direct dialog (title, avatar) and calls back to it.
+  // Empty - NOT an IM Contact (e.g. operator, dialer, PSTN): NOT callable back.
+  string id = 1;
+  // Display name ; as is (SIP From display) ; fallback when no [id] or the dialog unknown.
+  string name = 2;
+}
+
+// The incoming call cancellation reason ; see [PushCancelRequest.reason].
+enum CancelReason {
+  CANCEL_UNSPECIFIED = 0; // dismiss
+  CANCEL_MISSED = 1; // caller hang up, ring timeout ; "Missed call" notification
+  CANCEL_ANSWERED_ELSEWHERE = 2; // dismiss silently
+  CANCEL_DECLINED_ELSEWHERE = 3; // dismiss silently
+}
+
+message BatchPushResponse {
+  // Success count
+  int32 success = 1;
+  // Failure count
+  int32 failure = 2;
+  // Sent notification details ; total: success + failure (len)
+  repeated PushResponse data = 3;
+}
+
+message PushResponse {
+  // PUSH provider message ID ; OPTIONAL ; to debug / trace the delivery:
+  // - APNs : apns-id (UUID) ; on failure as well ;
+  // - FCM  : message name (projects/{project}/messages/{id}) ; on success ONLY.
+  string message_id = 1;
+  // [To]: the IM end-User device ; ALWAYS the session (device) ID,
+  // whatever the request [to] peer (Contact, user, session).
+  string session_id = 2;
+  // [To]: the device (session) name.
+  string device = 3;
+
+  oneof status {
+    bool success = 11;
+    google.rpc.Status failure = 12;
+  }
+}
