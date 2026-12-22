@@ -9,6 +9,7 @@ import "lookup.proto";
 import "filter.proto";
 import "agent_absence.proto";
 import "violation.proto";
+import "shift_template.proto";
 
 option go_package = "github.com/webitel/protos/wfm;wfm";
 
@@ -107,27 +108,7 @@ message CreateAgentsWorkingScheduleShiftsRequest {
 // ShiftTemplateDay holds the shifts of one day of week, several when the agent works
 // on different skills at different hours.
 message ShiftTemplateDay {
-  repeated ShiftTemplateRange ranges = 1 [(buf.validate.field).repeated.min_items = 1];
-}
-
-// ShiftTemplateRange is one shift of a day, in minutes from midnight. An end before the
-// start crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on.
-message ShiftTemplateRange {
-  option (buf.validate.message).cel = {
-    id: "time",
-    message: "a shift cannot start and end at the same time",
-    expression: "this.start != this.end"
-  };
-
-  int32 start = 1 [(buf.validate.field).int32 = {
-    gte: 0
-    lt: 1440
-  }];
-
-  int32 end = 2 [(buf.validate.field).int32 = {
-    gte: 0
-    lte: 1440
-  }];
+  repeated ShiftTemplateTime ranges = 1 [(buf.validate.field).repeated.min_items = 1];
 }
 
 // ShiftTemplatePause is a pause of every day at a wall-clock time. In a range that
@@ -267,10 +248,12 @@ message AgentScheduleShiftSkill {
 }
 
 message AgentScheduleShift {
+  // 25 hours is a day of the calendar the night the clocks go back; the service checks
+  // the day in the calendar's time zone.
   option (buf.validate.message).cel = {
     id: "time",
-    message: "a shift ends after it starts and lasts at most 24 hours",
-    expression: "this.start_at < this.end_at && this.end_at - this.start_at <= 86400000"
+    message: "a shift ends after it starts and lasts at most 25 hours",
+    expression: "this.start_at < this.end_at && this.end_at - this.start_at <= 90000000"
   };
 
   int64 id = 1;
