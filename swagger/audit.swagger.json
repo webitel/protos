@@ -27,12 +27,12 @@
   "paths": {
     "/v1/audit/plans": {
       "get": {
-        "operationId": "SearchPlans",
+        "operationId": "ListPlans",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/webitel.audit.v1.SearchPlansResponse"
+              "$ref": "#/definitions/webitel.audit.v1.ListPlansResponse"
             }
           },
           "default": {
@@ -168,12 +168,12 @@
     },
     "/v1/audit/plans/{id}": {
       "get": {
-        "operationId": "ReadPlan",
+        "operationId": "GetPlan",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/webitel.audit.v1.ReadPlanResponse"
+              "$ref": "#/definitions/webitel.audit.v1.GetPlanResponse"
             }
           },
           "default": {
@@ -190,6 +190,17 @@
             "required": true,
             "type": "string",
             "format": "int64"
+          },
+          {
+            "name": "fields",
+            "description": "Fields to return. Empty returns every field. Otherwise scalar fields and scorecard always come back, evaluators\nand conditions only when listed.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -227,7 +238,7 @@
         ]
       },
       "patch": {
-        "summary": "UpdatePlan changes the fields listed in update_mask.",
+        "summary": "UpdatePlan changes the fields listed in x_json_mask.",
         "operationId": "UpdatePlan",
         "responses": {
           "200": {
@@ -258,6 +269,17 @@
             "schema": {
               "$ref": "#/definitions/webitel.audit.v1.Plan"
             }
+          },
+          {
+            "name": "x_json_mask",
+            "description": "Fields of the plan to change: name, description, enabled, types, priority, conditions, evaluators, volume_percent,\ndue_in_sec, scorecard, allow_other_scorecard, transcribe; \"*\" is all of them. Required: an empty mask is rejected.\nA listed field is replaced as sent, evaluators with its users and teams together: an empty value clears an optional\nfield and is rejected for a required one.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -924,10 +946,10 @@
           "type": "string"
         },
         "value": {
-          "description": "Any JSON value; its shape depends on the column."
+          "description": "Any JSON value, up to 2 KiB; its shape depends on the column."
         }
       },
-      "description": "Condition is one interaction filter of a plan.\nWIP, not final shape: columns and values will follow the Interactions filters and the plan engine."
+      "description": "Condition is one interaction filter of a plan."
     },
     "webitel.audit.v1.CreatePlanResponse": {
       "type": "object",
@@ -989,28 +1011,6 @@
     "webitel.audit.v1.DeleteScorecardResponse": {
       "type": "object"
     },
-    "webitel.audit.v1.DueIn": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "type": "string",
-          "format": "int64"
-        },
-        "unit": {
-          "$ref": "#/definitions/webitel.audit.v1.DueUnit"
-        }
-      },
-      "description": "DueIn is a positive number of hours or days. On read, days when the time is a whole number of days, otherwise hours."
-    },
-    "webitel.audit.v1.DueUnit": {
-      "type": "string",
-      "enum": [
-        "DUE_UNIT_UNSPECIFIED",
-        "DUE_UNIT_HOUR",
-        "DUE_UNIT_DAY"
-      ],
-      "default": "DUE_UNIT_UNSPECIFIED"
-    },
     "webitel.audit.v1.Evaluators": {
       "type": "object",
       "properties": {
@@ -1032,6 +1032,14 @@
         }
       },
       "description": "Evaluators is the pool of a plan; a team stands for its members who may create ratings."
+    },
+    "webitel.audit.v1.GetPlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
     },
     "webitel.audit.v1.GetRatingResponse": {
       "type": "object",
@@ -1080,6 +1088,21 @@
         },
         "group": {
           "$ref": "#/definitions/webitel.audit.v1.Group"
+        }
+      }
+    },
+    "webitel.audit.v1.ListPlansResponse": {
+      "type": "object",
+      "properties": {
+        "next": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Plan"
+          }
         }
       }
     },
@@ -1152,14 +1175,14 @@
         },
         "name": {
           "type": "string",
-          "description": "3 to 256 characters, unique in the domain."
+          "description": "Required. 3 to 256 characters, unique in the domain."
         },
         "description": {
           "type": "string"
         },
         "enabled": {
           "type": "boolean",
-          "description": "Create takes the value as sent; a new plan is disabled unless the client sets it."
+          "description": "Create takes the value as sent; a new plan is disabled unless the client sets it. Enabling needs an enabled\nscorecard and at least one evaluator that is not deleted."
         },
         "enabled_at": {
           "type": "string",
@@ -1172,7 +1195,7 @@
           "items": {
             "$ref": "#/definitions/webitel.audit.v1.InteractionType"
           },
-          "description": "At least one on write."
+          "description": "Required. At least one."
         },
         "priority": {
           "type": "integer",
@@ -1185,24 +1208,25 @@
             "type": "object",
             "$ref": "#/definitions/webitel.audit.v1.Condition"
           },
-          "description": "At least one on write. An interaction matches when it matches every condition."
+          "description": "Required. At least one. An interaction matches when it matches every condition."
         },
         "evaluators": {
           "$ref": "#/definitions/webitel.audit.v1.Evaluators",
-          "description": "At least one user or team on write."
+          "description": "Required. At least one user or team."
         },
-        "volume": {
+        "volume_percent": {
           "type": "integer",
           "format": "int32",
-          "description": "Required on write: percent of the matching interactions to evaluate, 1 to 100; 100 is all of them. 0 is rejected."
+          "description": "Required. Percent of the matching interactions to evaluate, 1 to 100; 100 is all of them."
         },
-        "due_in": {
-          "$ref": "#/definitions/webitel.audit.v1.DueIn",
-          "description": "Time to evaluate an assigned interaction; unset means no due date."
+        "due_in_sec": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Time to evaluate an assigned interaction, a whole number of hours in seconds; 0 means no due date."
         },
         "scorecard": {
           "$ref": "#/definitions/general.Lookup",
-          "description": "Required on write; on input only id is read. The scorecard must support every type of the plan."
+          "description": "Required. On input only id is read. The scorecard must support every type of the plan."
         },
         "allow_other_scorecard": {
           "type": "boolean",
@@ -1311,14 +1335,6 @@
           "$ref": "#/definitions/general.Lookup",
           "description": "Output only. Agent who handled the rated call or chat.",
           "readOnly": true
-        }
-      }
-    },
-    "webitel.audit.v1.ReadPlanResponse": {
-      "type": "object",
-      "properties": {
-        "plan": {
-          "$ref": "#/definitions/webitel.audit.v1.Plan"
         }
       }
     },
@@ -1445,21 +1461,6 @@
             "$ref": "#/definitions/webitel.audit.v1.InteractionType"
           },
           "description": "At least one on write."
-        }
-      }
-    },
-    "webitel.audit.v1.SearchPlansResponse": {
-      "type": "object",
-      "properties": {
-        "next": {
-          "type": "boolean"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/webitel.audit.v1.Plan"
-          }
         }
       }
     },
