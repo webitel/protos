@@ -1,10 +1,14 @@
 {
   "swagger": "2.0",
   "info": {
-    "title": "pdf.proto",
+    "title": "export.proto",
     "version": "version not set"
   },
   "tags": [
+    {
+      "name": "ExportService",
+      "description": "ExportService runs data exports as background jobs of the calling user\nthat can be paused, resumed and canceled."
+    },
     {
       "name": "PdfService",
       "description": "PdfService provides methods to asynchronously generate, list,\nand manage PDF exports from different media sources.\n\n--- Screenrecording Exports ---"
@@ -563,6 +567,76 @@
         ]
       }
     },
+    "/exports": {
+      "post": {
+        "summary": "Starts a new export job. Fails when the user already has an active job of this type.",
+        "operationId": "CreateExport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.Export"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.CreateExportRequest"
+            }
+          }
+        ],
+        "tags": [
+          "ExportService"
+        ]
+      }
+    },
+    "/exports/active": {
+      "get": {
+        "summary": "Lists the caller's in-progress and paused export jobs.",
+        "operationId": "ListActiveExports",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.ListActiveExportsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "type",
+            "description": "Only jobs of this type, all types when unspecified.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "EXPORT_TYPE_UNSPECIFIED",
+              "EXPORT_TYPE_CASES"
+            ],
+            "default": "EXPORT_TYPE_UNSPECIFIED"
+          }
+        ],
+        "tags": [
+          "ExportService"
+        ]
+      }
+    },
     "/exports/pdf/history/{id}": {
       "delete": {
         "summary": "Deletes a specific export record from the history.",
@@ -595,6 +669,199 @@
           "PdfService"
         ]
       }
+    },
+    "/exports/{id}": {
+      "get": {
+        "summary": "Returns one export job of the caller.",
+        "operationId": "GetExport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.Export"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "ExportService"
+        ]
+      }
+    },
+    "/exports/{id}/cancel": {
+      "post": {
+        "summary": "Cancels an in-progress or paused export job.",
+        "operationId": "CancelExport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.Export"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.ExportService.CancelExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "ExportService"
+        ]
+      }
+    },
+    "/exports/{id}/download": {
+      "get": {
+        "summary": "Streams the file of a completed export job.",
+        "operationId": "DownloadExport",
+        "responses": {
+          "200": {
+            "description": "A successful response.(streaming responses)",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/definitions/webitel_media_exporter.DownloadExportResponse"
+                },
+                "error": {
+                  "$ref": "#/definitions/google.rpc.Status"
+                }
+              },
+              "title": "Stream result of webitel_media_exporter.DownloadExportResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "ExportService"
+        ]
+      }
+    },
+    "/exports/{id}/pause": {
+      "post": {
+        "summary": "Pauses an in-progress export job.",
+        "operationId": "PauseExport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.Export"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.ExportService.PauseExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "ExportService"
+        ]
+      }
+    },
+    "/exports/{id}/resume": {
+      "post": {
+        "summary": "Resumes a paused export job from the saved progress.",
+        "operationId": "ResumeExport",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.Export"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel_media_exporter.ExportService.ResumeExportBody"
+            }
+          }
+        ],
+        "tags": [
+          "ExportService"
+        ]
+      }
     }
   },
   "definitions": {
@@ -606,6 +873,14 @@
         }
       },
       "additionalProperties": {}
+    },
+    "google.protobuf.NullValue": {
+      "type": "string",
+      "enum": [
+        "NULL_VALUE"
+      ],
+      "default": "NULL_VALUE",
+      "description": "`NullValue` is a singleton enumeration to represent the null value for the\n`Value` type union.\n\nThe JSON representation for `NullValue` is JSON `null`.\n\n - NULL_VALUE: Null value."
     },
     "google.rpc.Status": {
       "type": "object",
@@ -623,6 +898,27 @@
             "type": "object",
             "$ref": "#/definitions/google.protobuf.Any"
           }
+        }
+      }
+    },
+    "webitel_media_exporter.CreateExportRequest": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/webitel_media_exporter.ExportType",
+          "description": "Required. What to export."
+        },
+        "format": {
+          "$ref": "#/definitions/webitel_media_exporter.ExportFormat",
+          "description": "Required. File format of the result."
+        },
+        "separator": {
+          "type": "string",
+          "description": "Column separator of a CSV file, a comma when empty."
+        },
+        "params": {
+          "type": "object",
+          "description": "Search parameters of the exported list, as the list's export endpoint takes them\n(for cases: q, ids, sort, fields, filters, contact_id, qin, filters_v1)."
         }
       }
     },
@@ -657,6 +953,15 @@
       },
       "description": "One frame of a streamed screen recording ZIP archive. The archive name is\ncarried via the \"filename\" gRPC response header set before the first frame."
     },
+    "webitel_media_exporter.DownloadExportResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "format": "byte"
+        }
+      }
+    },
     "webitel_media_exporter.DownloadPdfArchiveResponse": {
       "type": "object",
       "properties": {
@@ -686,6 +991,114 @@
         }
       },
       "description": "One frame of a streamed screenshot ZIP archive.\nThe archive name is sent through the \"filename\" gRPC response header."
+    },
+    "webitel_media_exporter.Export": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Export job ID.",
+          "readOnly": true
+        },
+        "type": {
+          "$ref": "#/definitions/webitel_media_exporter.ExportType",
+          "description": "Output only. What is exported.",
+          "readOnly": true
+        },
+        "format": {
+          "$ref": "#/definitions/webitel_media_exporter.ExportFormat",
+          "description": "Output only. File format of the result.",
+          "readOnly": true
+        },
+        "status": {
+          "$ref": "#/definitions/webitel_media_exporter.ExportJobStatus",
+          "description": "Output only. Current lifecycle status.",
+          "readOnly": true
+        },
+        "processed": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Number of exported records so far.",
+          "readOnly": true
+        },
+        "cancel_requested": {
+          "type": "boolean",
+          "description": "Output only. Cancel was requested and is applied at the next safe stop point.",
+          "readOnly": true
+        },
+        "error": {
+          "$ref": "#/definitions/webitel_media_exporter.ExportError",
+          "description": "Output only. Reason of a failed export.",
+          "readOnly": true
+        },
+        "created_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Creation time (Unix millis).",
+          "readOnly": true
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Last change time (Unix millis).",
+          "readOnly": true
+        },
+        "paused_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Time the job was paused (Unix millis), 0 when not paused.",
+          "readOnly": true
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "int64",
+          "description": "Output only. Time a paused job expires (Unix millis), 0 when not paused.",
+          "readOnly": true
+        },
+        "file_name": {
+          "type": "string",
+          "description": "Output only. Name of the result file.",
+          "readOnly": true
+        }
+      }
+    },
+    "webitel_media_exporter.ExportError": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Output only. Stable error id for localization.",
+          "readOnly": true
+        },
+        "message": {
+          "type": "string",
+          "description": "Output only. English description of the error.",
+          "readOnly": true
+        }
+      }
+    },
+    "webitel_media_exporter.ExportFormat": {
+      "type": "string",
+      "enum": [
+        "EXPORT_FORMAT_UNSPECIFIED",
+        "EXPORT_FORMAT_CSV",
+        "EXPORT_FORMAT_XLSX"
+      ],
+      "default": "EXPORT_FORMAT_UNSPECIFIED"
+    },
+    "webitel_media_exporter.ExportJobStatus": {
+      "type": "string",
+      "enum": [
+        "EXPORT_JOB_STATUS_UNSPECIFIED",
+        "EXPORT_JOB_STATUS_IN_PROGRESS",
+        "EXPORT_JOB_STATUS_PAUSED",
+        "EXPORT_JOB_STATUS_COMPLETED",
+        "EXPORT_JOB_STATUS_FAILED",
+        "EXPORT_JOB_STATUS_CANCELED",
+        "EXPORT_JOB_STATUS_EXPIRED"
+      ],
+      "default": "EXPORT_JOB_STATUS_UNSPECIFIED"
     },
     "webitel_media_exporter.ExportRecord": {
       "type": "object",
@@ -735,6 +1148,15 @@
       },
       "description": "Represents a persisted record of a PDF export."
     },
+    "webitel_media_exporter.ExportService.CancelExportBody": {
+      "type": "object"
+    },
+    "webitel_media_exporter.ExportService.PauseExportBody": {
+      "type": "object"
+    },
+    "webitel_media_exporter.ExportService.ResumeExportBody": {
+      "type": "object"
+    },
     "webitel_media_exporter.ExportStatus": {
       "type": "string",
       "enum": [
@@ -774,6 +1196,14 @@
       },
       "description": "Metadata about an export task immediately after creation."
     },
+    "webitel_media_exporter.ExportType": {
+      "type": "string",
+      "enum": [
+        "EXPORT_TYPE_UNSPECIFIED",
+        "EXPORT_TYPE_CASES"
+      ],
+      "default": "EXPORT_TYPE_UNSPECIFIED"
+    },
     "webitel_media_exporter.FilterBetween": {
       "type": "object",
       "properties": {
@@ -787,6 +1217,18 @@
         }
       },
       "description": "Unix-millis inclusive range filter, e.g. for uploaded_at.from / uploaded_at.to query params."
+    },
+    "webitel_media_exporter.ListActiveExportsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel_media_exporter.Export"
+          }
+        }
+      }
     },
     "webitel_media_exporter.ListExportsResponse": {
       "type": "object",
