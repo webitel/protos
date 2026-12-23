@@ -1,0 +1,244 @@
+syntax = "proto3";
+
+package webitel.ai.v1;
+
+option go_package = "github.com/webitel/webitel-ai-hub/api/ai/v1;aiv1";
+
+import "buf/validate/validate.proto";
+import "general.proto";
+import "v1/common.proto";
+import "v1/inference.proto";
+
+// SessionService runs conversations of a model with a person. It is called by other services only.
+// The service keeps the history of a session while its stream is open. When the stream is lost, the session ends.
+// The model requests function calls and timers fire on the same stream; the caller answers them.
+service SessionService {
+  // RunVoiceSession opens a voice session and controls it while it lasts.
+  // The first request carries setup. The caller ends the session by closing its sending side: the service
+  // lets the model finish the current speech and closes the stream. Cancelling the call ends it at once.
+  // The audio goes over a separate stream to the address returned in created.
+  rpc RunVoiceSession(stream RunVoiceSessionRequest) returns (stream RunVoiceSessionResponse);
+
+  // RunChatSession opens a text session. Messages of both sides go over the same stream.
+  // The first request carries setup. The caller ends the session by closing its sending side: the service
+  // lets the model finish the current speech and closes the stream. Cancelling the call ends it at once.
+  rpc RunChatSession(stream RunChatSessionRequest) returns (stream RunChatSessionResponse);
+}
+
+// TimeoutEvent is a timer the session runs. The caller decides what to do when it fires.
+message TimeoutEvent {
+  // Trigger is the event that starts the timer.
+  enum Trigger {
+    // Not set.
+    TRIGGER_UNSPECIFIED = 0;
+    // The model has finished its turn. The timer is cancelled when the person speaks or writes.
+    TRIGGER_TURN_COMPLETE = 1;
+  }
+  // Required. Name the caller gives the timer, unique within the session; returned in Timeout.
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 64}];
+  // Required. Event that starts the timer.
+  Trigger trigger = 2 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+  // Required. Time after the event, in seconds.
+  int32 timeout_sec = 3 [(buf.validate.field).int32.gt = 0];
+}
+
+// VoiceActivityDetection tunes how the provider detects speech. Unset fields keep the values of the profile.
+// A field that the provider does not support is rejected. Vendor-specific settings, such as the threshold,
+// are set in provider_options of the profile.
+message VoiceActivityDetection {
+  // Audio kept before the detected speech, in milliseconds.
+  optional int32 prefix_padding_ms = 1 [(buf.validate.field).int32.gte = 0];
+  // Silence that ends a turn, in milliseconds.
+  optional int32 silence_duration_ms = 2 [(buf.validate.field).int32.gte = 0];
+}
+
+// VoiceSetup configures a voice session.
+message VoiceSetup {
+  // Required. Realtime profile; only id is read.
+  general.UUIDLookup profile = 1 [(buf.validate.field).required = true];
+  // Required. Origin of the call.
+  UsageContext usage_context = 2 [(buf.validate.field).required = true];
+  // System instructions of the model.
+  oneof instructions {
+    // Instructions as text.
+    string text = 3 [(buf.validate.field).string.max_len = 100000];
+    // Instructions from the prompt library.
+    PromptInput prompt = 4;
+  }
+  // Functions the model may call.
+  repeated Tool tools = 5 [(buf.validate.field).repeated.max_items = 128];
+  // Timers of the session.
+  repeated TimeoutEvent timeout_events = 6 [(buf.validate.field).repeated.max_items = 32];
+  // Sent to the model as the first message of the person, so that the model speaks first. The person
+  // does not hear it. Empty means the person speaks first.
+  string start_message = 7 [(buf.validate.field).string.max_len = 4096];
+  // Send the text of the conversation back while it goes, as Transcript messages.
+  bool return_transcript = 8;
+  // Speech detection settings.
+  VoiceActivityDetection voice_activity_detection = 9;
+  // Whether the person can interrupt the speech of the model. Unset keeps the value of the profile,
+  // which allows it by default.
+  optional bool allow_interruption = 10;
+}
+
+// ToolScheduling is when the model reacts to a function result.
+enum ToolScheduling {
+  // The provider default.
+  TOOL_SCHEDULING_UNSPECIFIED = 0;
+  // Interrupt the current speech.
+  TOOL_SCHEDULING_INTERRUPT = 1;
+  // React after the current speech.
+  TOOL_SCHEDULING_WHEN_IDLE = 2;
+  // Take the result into account without speaking.
+  TOOL_SCHEDULING_SILENT = 3;
+}
+
+// ToolReply is the answer of the caller to a function call.
+message ToolReply {
+  // Required. Result of the function.
+  ToolResult result = 1 [(buf.validate.field).required = true];
+  // Whether more results of the same call follow. Voice sessions only.
+  bool will_continue = 2;
+  // When the model reacts to the result. Voice sessions only.
+  ToolScheduling scheduling = 3 [(buf.validate.field).enum.defined_only = true];
+}
+
+// TimeoutReply is the answer of the caller to a fired timer.
+message TimeoutReply {
+  // Required. Identifier of the answered Timeout.
+  string id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 256}];
+  // Text passed to the model.
+  string output = 2 [(buf.validate.field).string.max_len = 100000];
+}
+
+// VoiceSessionCreated tells where to send the audio.
+message VoiceSessionCreated {
+  // Identifier of the session, UUID. The audio stream starts with it.
+  string dialog_id = 1;
+  // Address of the service instance that accepts the audio stream.
+  string connection = 2;
+  // Sample rate of the audio, in hertz.
+  int32 input_rate_hz = 3;
+}
+
+// Timeout reports a fired timer.
+message Timeout {
+  // Identifier of the firing; the reply must carry the same value.
+  string id = 1;
+  // Name of the TimeoutEvent.
+  string name = 2;
+}
+
+// RunVoiceSessionRequest is a message of the caller.
+message RunVoiceSessionRequest {
+  oneof payload {
+    option (buf.validate.oneof).required = true;
+    // Session setup; the first message and only it.
+    VoiceSetup setup = 1;
+    // Answer to a function call.
+    ToolReply tool_reply = 2;
+    // Answer to a fired timer.
+    TimeoutReply timeout_reply = 3;
+  }
+}
+
+// Transcript is one finished phrase of the conversation.
+message Transcript {
+  // Speaker is who said the phrase.
+  enum Speaker {
+    // Not set.
+    SPEAKER_UNSPECIFIED = 0;
+    // The person on the call.
+    SPEAKER_PERSON = 1;
+    // The model.
+    SPEAKER_MODEL = 2;
+  }
+  // Who said it.
+  Speaker speaker = 1;
+  // Text of the phrase.
+  string text = 2;
+}
+
+// RunVoiceSessionResponse is a message of the service.
+message RunVoiceSessionResponse {
+  oneof payload {
+    // The session is ready; the first message.
+    VoiceSessionCreated created = 1;
+    // The model requests a function call.
+    ToolCall tool_call = 2;
+    // A timer fired.
+    Timeout timeout = 3;
+    // A finished phrase. Sent only when return_transcript is set.
+    Transcript transcript = 4;
+  }
+}
+
+// ChatSetup configures a chat session.
+message ChatSetup {
+  // Required. Language model profile; only id is read.
+  general.UUIDLookup profile = 1 [(buf.validate.field).required = true];
+  // Required. Origin of the call.
+  UsageContext usage_context = 2 [(buf.validate.field).required = true];
+  // System instructions of the model.
+  oneof instructions {
+    // Instructions as text.
+    string text = 3 [(buf.validate.field).string.max_len = 100000];
+    // Instructions from the prompt library.
+    PromptInput prompt = 4;
+  }
+  // Functions the model may call.
+  repeated Tool tools = 5 [(buf.validate.field).repeated.max_items = 128];
+  // Timers of the session.
+  repeated TimeoutEvent timeout_events = 6 [(buf.validate.field).repeated.max_items = 32];
+  // Sent to the model as the first message of the person, so that the model writes first. The person
+  // does not see it. Empty means the person writes first.
+  string start_message = 7 [(buf.validate.field).string.max_len = 4096];
+  // Overrides params.temperature of the profile for this session.
+  optional double temperature = 8 [(buf.validate.field).double = {gte: 0, lte: 2}];
+  // Overrides params.max_output_tokens of the profile for one answer of the model.
+  optional int32 max_output_tokens = 9 [(buf.validate.field).int32.gt = 0];
+}
+
+// UserMessage is a message of the person.
+message UserMessage {
+  // Required. Text of the message.
+  string text = 1 [(buf.validate.field).string = {min_len: 1, max_len: 100000}];
+}
+
+// AssistantMessage is a message of the model to be shown to the person.
+message AssistantMessage {
+  // Text of the message.
+  string text = 1;
+}
+
+// ChatSessionCreated reports that the session is ready.
+message ChatSessionCreated {}
+
+// RunChatSessionRequest is a message of the caller.
+message RunChatSessionRequest {
+  oneof payload {
+    option (buf.validate.oneof).required = true;
+    // Session setup; the first message and only it.
+    ChatSetup setup = 1;
+    // Message of the person.
+    UserMessage user_message = 2;
+    // Answer to a function call.
+    ToolReply tool_reply = 3;
+    // Answer to a fired timer.
+    TimeoutReply timeout_reply = 4;
+  }
+}
+
+// RunChatSessionResponse is a message of the service.
+message RunChatSessionResponse {
+  oneof payload {
+    // The session is ready; the first message.
+    ChatSessionCreated created = 1;
+    // Message of the model.
+    AssistantMessage assistant_message = 2;
+    // The model requests a function call.
+    ToolCall tool_call = 3;
+    // A timer fired.
+    Timeout timeout = 4;
+  }
+}

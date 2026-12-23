@@ -4,6 +4,9 @@ package webitel.ai.v1;
 
 option go_package = "github.com/webitel/webitel-ai-hub/api/ai/v1;aiv1";
 
+import "buf/validate/validate.proto";
+import "google/protobuf/struct.proto";
+
 // Tier is the vendor API surface (consumer vs enterprise).
 // Not a telephony/chat channel.
 enum Tier {
@@ -29,4 +32,46 @@ enum CapabilityType {
   CAPABILITY_TYPE_REALTIME = 5;
   // Reranker model.
   CAPABILITY_TYPE_RERANKER = 6;
+}
+
+// UsageContext says who spends the tokens. It is used only for usage records.
+message UsageContext {
+  // Required. Who makes the request, as "<service>.<operation>", for example "flow_manager.llm_generate".
+  // It does not change how the request is served.
+  string source = 1 [(buf.validate.field).string = {
+    max_len: 64
+    pattern: "^[a-z0-9_]+([.][a-z0-9_]+)*$"
+  }];
+  // Conversation the request belongs to (a call or chat id). Empty when there is none.
+  string conversation_id = 2 [(buf.validate.field).string.max_len = 64];
+}
+
+// Tool is a function the model may call.
+message Tool {
+  // Required. Function name, unique within the request.
+  string name = 1 [(buf.validate.field).string = {min_len: 1, max_len: 64}];
+  // What the function does, as shown to the model.
+  string description = 2 [(buf.validate.field).string.max_len = 4096];
+  // JSON Schema of the function arguments.
+  google.protobuf.Struct parameters = 3;
+}
+
+// ToolCall is a function call requested by the model.
+message ToolCall {
+  // Identifier of the call; the result must carry the same value.
+  string id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 256}];
+  // Name of the function to call.
+  string name = 2 [(buf.validate.field).string = {min_len: 1, max_len: 64}];
+  // Arguments of the call.
+  google.protobuf.Struct args = 3;
+}
+
+// ToolResult is the answer to a ToolCall.
+message ToolResult {
+  // Required. Identifier of the answered ToolCall.
+  string id = 1 [(buf.validate.field).string = {min_len: 1, max_len: 256}];
+  // Required. Name of the called function.
+  string name = 2 [(buf.validate.field).string = {min_len: 1, max_len: 64}];
+  // Function output.
+  google.protobuf.Struct output = 3;
 }
