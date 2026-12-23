@@ -1,0 +1,258 @@
+syntax = "proto3";
+
+package webitel.ai.v1;
+
+option go_package = "github.com/webitel/webitel-ai-hub/api/ai/v1;aiv1";
+
+import "buf/validate/validate.proto";
+import "general.proto";
+import "google/protobuf/struct.proto";
+import "v1/common.proto";
+
+// InferenceService runs AI calls on a profile. It is called by other services only.
+// The domain is taken from the caller's authorization.
+// When the call fails and the profile has a fallback profile, the fallback serves the call.
+service InferenceService {
+  // GenerateText returns one complete answer of a language model.
+  rpc GenerateText(GenerateTextRequest) returns (GenerateTextResponse);
+
+  // EmbedTexts returns one vector per input text.
+  rpc EmbedTexts(EmbedTextsRequest) returns (EmbedTextsResponse);
+
+  // RerankDocuments orders documents by relevance to a query.
+  rpc RerankDocuments(RerankDocumentsRequest) returns (RerankDocumentsResponse);
+
+  // SynthesizeSpeech returns the audio of a text as it is produced.
+  rpc SynthesizeSpeech(SynthesizeSpeechRequest) returns (stream SynthesizeSpeechResponse);
+
+  // TranscribeAudio returns the transcript of a finished recording.
+  rpc TranscribeAudio(TranscribeAudioRequest) returns (TranscribeAudioResponse);
+}
+
+// PromptInput selects a prompt from the prompt library.
+message PromptInput {
+  // Required. Prompt; only id is read.
+  general.UUIDLookup prompt = 1 [(buf.validate.field).required = true];
+  // Values of the prompt variables by name. A missing value fails the call with INVALID_ARGUMENT.
+  map<string, string> variables = 2 [(buf.validate.field).map.max_pairs = 100];
+}
+
+// ToolRound is one answer of the model with function calls and the results of those calls.
+message ToolRound {
+  // Required. Answer that requested the calls, unchanged.
+  TextResult answer = 1 [(buf.validate.field).required = true];
+  // Required. One result for every call of the answer.
+  repeated ToolResult results = 2 [(buf.validate.field).repeated = {min_items: 1, max_items: 128}];
+}
+
+// TextGeneration is the input of a language model call.
+message TextGeneration {
+  option (buf.validate.message).cel = {
+    id: "ai.text_generation.input_required"
+    message: "instructions, prompt or input is required"
+    expression: "this.input != '' || has(this.text) || has(this.prompt)"
+  };
+
+  // Required. Language model profile; only id is read.
+  general.UUIDLookup profile = 1 [(buf.validate.field).required = true];
+  // Required. Origin of the call.
+  UsageContext usage_context = 2 [(buf.validate.field).required = true];
+  // System instructions of the model.
+  oneof instructions {
+    // Instructions as text.
+    string text = 3 [(buf.validate.field).string.max_len = 100000];
+    // Instructions from the prompt library.
+    PromptInput prompt = 4;
+  }
+  // Text to process, for example what the customer said.
+  string input = 5 [(buf.validate.field).string.max_len = 1000000];
+  // Functions the model may call.
+  repeated Tool tools = 6 [(buf.validate.field).repeated.max_items = 128];
+  // Function calls already made for this input, oldest first. Empty on the first request.
+  repeated ToolRound tool_rounds = 7 [(buf.validate.field).repeated.max_items = 128];
+  // JSON Schema of a structured answer. Unset means free text.
+  google.protobuf.Struct response_schema = 8;
+  // Overrides params.temperature of the profile for this call.
+  optional double temperature = 9 [(buf.validate.field).double = {gte: 0, lte: 2}];
+  // Overrides params.max_output_tokens of the profile for this call.
+  optional int32 max_output_tokens = 10 [(buf.validate.field).int32.gt = 0];
+}
+
+// FinishReason is why the model stopped.
+enum FinishReason {
+  FINISH_REASON_UNSPECIFIED = 0;
+  // The answer is complete.
+  FINISH_REASON_STOP = 1;
+  // The model requests function calls.
+  FINISH_REASON_TOOL_CALLS = 2;
+  // The output token limit is reached.
+  FINISH_REASON_LENGTH = 3;
+  // The provider cut the answer by its content filter.
+  FINISH_REASON_CONTENT_FILTER = 4;
+}
+
+// TextResult is a complete answer of a language model.
+message TextResult {
+  // Answer of the model. With response_schema it is a JSON document.
+  string text = 1;
+  // Why the model stopped.
+  FinishReason finish_reason = 2;
+  // Function calls requested by the model.
+  repeated ToolCall tool_calls = 3 [(buf.validate.field).repeated.max_items = 128];
+  // Opaque provider data of the answer. Send it back unchanged in ToolRound.
+  bytes state = 4 [(buf.validate.field).bytes.max_len = 1048576];
+}
+
+// GenerateTextRequest is the request of GenerateText.
+message GenerateTextRequest {
+  // Required. Input of the call.
+  TextGeneration generation = 1 [(buf.validate.field).required = true];
+}
+
+// GenerateTextResponse is the response of GenerateText.
+message GenerateTextResponse {
+  // Answer of the model.
+  TextResult result = 1;
+}
+
+// EmbedInputType is what the embedded texts are used for.
+enum EmbedInputType {
+  // The provider default.
+  EMBED_INPUT_TYPE_UNSPECIFIED = 0;
+  // Search queries.
+  EMBED_INPUT_TYPE_SEARCH_QUERY = 1;
+  // Documents to be searched.
+  EMBED_INPUT_TYPE_SEARCH_DOCUMENT = 2;
+  // Texts to be classified.
+  EMBED_INPUT_TYPE_CLASSIFICATION = 3;
+  // Texts to be clustered.
+  EMBED_INPUT_TYPE_CLUSTERING = 4;
+}
+
+// Embedding is the vector of one text.
+message Embedding {
+  // Vector values; the size is embedding_dimensions of the profile.
+  repeated float values = 1;
+}
+
+// EmbedTextsRequest is the request of EmbedTexts.
+message EmbedTextsRequest {
+  // Required. Embedding profile; only id is read.
+  general.UUIDLookup profile = 1 [(buf.validate.field).required = true];
+  // Required. Origin of the call.
+  UsageContext usage_context = 2 [(buf.validate.field).required = true];
+  // Required. Texts to embed, up to 300. The service splits them into provider batches.
+  repeated string texts = 3 [(buf.validate.field).repeated = {
+    min_items: 1
+    max_items: 300
+    items: {string: {min_len: 1, max_len: 100000}}
+  }];
+  // What the texts are used for.
+  EmbedInputType input_type = 4 [(buf.validate.field).enum.defined_only = true];
+}
+
+// EmbedTextsResponse is the response of EmbedTexts.
+message EmbedTextsResponse {
+  // One vector per text, in the order of the request.
+  repeated Embedding embeddings = 1;
+}
+
+// Document is a rerank candidate.
+message Document {
+  // Caller's identifier of the document, returned with the result.
+  string id = 1 [(buf.validate.field).string.max_len = 256];
+  // Required. Text of the document.
+  string text = 2 [(buf.validate.field).string = {min_len: 1, max_len: 100000}];
+}
+
+// RankedDocument is the relevance of one document.
+message RankedDocument {
+  // Position of the document in the request, starting from 0.
+  int32 index = 1;
+  // Identifier of the document from the request.
+  string id = 2;
+  // Relevance score; the scale depends on the provider.
+  double score = 3;
+}
+
+// RerankDocumentsRequest is the request of RerankDocuments.
+message RerankDocumentsRequest {
+  // Required. Reranker profile; only id is read.
+  general.UUIDLookup profile = 1 [(buf.validate.field).required = true];
+  // Required. Origin of the call.
+  UsageContext usage_context = 2 [(buf.validate.field).required = true];
+  // Required. Search query.
+  string query = 3 [(buf.validate.field).string = {min_len: 1, max_len: 10000}];
+  // Required. Candidates, up to 1000.
+  repeated Document documents = 4 [(buf.validate.field).repeated = {min_items: 1, max_items: 1000}];
+}
+
+// RerankDocumentsResponse is the response of RerankDocuments.
+message RerankDocumentsResponse {
+  // Documents ordered from the most relevant.
+  repeated RankedDocument items = 1;
+}
+
+// AudioFormat describes an audio stream.
+message AudioFormat {
+  // IANA media type, for example "audio/pcm".
+  string mime_type = 1 [(buf.validate.field).string.max_len = 64];
+  // Sample rate in hertz.
+  int32 sample_rate_hz = 2 [(buf.validate.field).int32.gte = 0];
+}
+
+// SynthesizeSpeechRequest is the request of SynthesizeSpeech.
+message SynthesizeSpeechRequest {
+  // Required. Text-to-speech profile; only id is read.
+  general.UUIDLookup profile = 1 [(buf.validate.field).required = true];
+  // Required. Origin of the call.
+  UsageContext usage_context = 2 [(buf.validate.field).required = true];
+  // Required. Text to speak.
+  string text = 3 [(buf.validate.field).string = {min_len: 1, max_len: 10000}];
+  // Voice of the provider: a name ("alloy", "Kore") or an id (ElevenLabs).
+  // Overrides params.voice of the profile.
+  optional string voice = 4 [(buf.validate.field).string.max_len = 128];
+  // Overrides params.language of the profile for this call. IETF BCP-47.
+  optional string language_code = 5 [(buf.validate.field).string = {
+    max_len: 35
+    pattern: "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+  }];
+  // Wanted audio format. Unset means the provider default.
+  AudioFormat audio_format = 6;
+}
+
+// SynthesizeSpeechResponse is one part of the audio stream.
+message SynthesizeSpeechResponse {
+  oneof payload {
+    // Format of the audio; the first message of the stream.
+    AudioFormat audio_format = 1;
+    // Next chunk of audio.
+    bytes audio = 2;
+  }
+}
+
+// TranscribeAudioRequest is the request of TranscribeAudio.
+message TranscribeAudioRequest {
+  // Required. Speech-to-text profile; only id is read.
+  general.UUIDLookup profile = 1 [(buf.validate.field).required = true];
+  // Required. Origin of the call.
+  UsageContext usage_context = 2 [(buf.validate.field).required = true];
+  // Required. Recording, up to 4000000 bytes.
+  bytes audio = 3 [(buf.validate.field).bytes = {min_len: 1, max_len: 4000000}];
+  // Required. IANA media type of the recording without parameters, for example "audio/wav".
+  string mime_type = 4 [(buf.validate.field).string = {pattern: "^audio/[A-Za-z0-9][A-Za-z0-9.+-]*$", max_len: 64}];
+  // Language of the speech, IETF BCP-47. Empty lets the provider detect it.
+  string language_code = 5 [
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).string = {
+      max_len: 35
+      pattern: "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+    }
+  ];
+}
+
+// TranscribeAudioResponse is the response of TranscribeAudio.
+message TranscribeAudioResponse {
+  // Transcript; empty when the recording holds no speech.
+  string text = 1;
+}
