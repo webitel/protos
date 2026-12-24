@@ -299,12 +299,12 @@
     },
     "/v1/audit/scorecards": {
       "get": {
-        "operationId": "SearchScorecards",
+        "operationId": "ListScorecards",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/webitel.audit.v1.SearchScorecardsResponse"
+              "$ref": "#/definitions/webitel.audit.v1.ListScorecardsResponse"
             }
           },
           "default": {
@@ -452,12 +452,12 @@
     },
     "/v1/audit/scorecards/{id}": {
       "get": {
-        "operationId": "ReadScorecard",
+        "operationId": "GetScorecard",
         "responses": {
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/webitel.audit.v1.ReadScorecardResponse"
+              "$ref": "#/definitions/webitel.audit.v1.GetScorecardResponse"
             }
           },
           "default": {
@@ -511,7 +511,7 @@
         ]
       },
       "patch": {
-        "summary": "UpdateScorecard changes the fields listed in update_mask.",
+        "summary": "UpdateScorecard changes the fields listed in x_json_mask.",
         "operationId": "UpdateScorecard",
         "responses": {
           "200": {
@@ -542,6 +542,17 @@
             "schema": {
               "$ref": "#/definitions/webitel.audit.v1.Scorecard"
             }
+          },
+          {
+            "name": "x_json_mask",
+            "description": "Fields of scorecard to change: name, description, enabled, types, teams, items; \"*\" is all of them.\nRequired: an empty mask is rejected. A listed field is replaced as sent (an omitted value clears it).",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -722,6 +733,14 @@
         }
       }
     },
+    "webitel.audit.v1.GetScorecardResponse": {
+      "type": "object",
+      "properties": {
+        "scorecard": {
+          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+        }
+      }
+    },
     "webitel.audit.v1.Group": {
       "type": "object",
       "properties": {
@@ -775,6 +794,21 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/webitel.audit.v1.Rating"
+          }
+        }
+      }
+    },
+    "webitel.audit.v1.ListScorecardsResponse": {
+      "type": "object",
+      "properties": {
+        "next": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Scorecard"
           }
         }
       }
@@ -900,14 +934,6 @@
         }
       }
     },
-    "webitel.audit.v1.ReadScorecardResponse": {
-      "type": "object",
-      "properties": {
-        "scorecard": {
-          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
-        }
-      }
-    },
     "webitel.audit.v1.Score": {
       "type": "object",
       "properties": {
@@ -1023,21 +1049,6 @@
             "$ref": "#/definitions/webitel.audit.v1.InteractionType"
           },
           "description": "At least one on write."
-        }
-      }
-    },
-    "webitel.audit.v1.SearchScorecardsResponse": {
-      "type": "object",
-      "properties": {
-        "next": {
-          "type": "boolean"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/webitel.audit.v1.Scorecard"
-          }
         }
       }
     },
