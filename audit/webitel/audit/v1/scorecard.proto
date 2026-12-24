@@ -7,7 +7,6 @@ option go_package = "github.com/webitel/webitel-audit/gen/go/audit/v1;auditv1";
 import "buf/validate/validate.proto";
 import "general.proto";
 import "google/api/annotations.proto";
-import "google/protobuf/field_mask.proto";
 import "proto/webitel/option.proto";
 
 // ScorecardService manages audit scorecards (audit forms).
@@ -37,7 +36,7 @@ service ScorecardService {
     option (option.access) = ACTION_READ;
   }
 
-  // UpdateScorecard changes the fields listed in update_mask.
+  // UpdateScorecard changes the fields listed in x_json_mask.
   rpc UpdateScorecard(UpdateScorecardRequest) returns (UpdateScorecardResponse) {
     option (google.api.http) = {
       patch: "/v1/audit/scorecards/{id}"
@@ -216,7 +215,7 @@ message UpdateScorecardRequest {
   Scorecard scorecard = 2 [(buf.validate.field).required = true];
   // Fields of scorecard to change: name, description, enabled, types, teams, items; "*" is all of them.
   // Required: an empty mask is rejected. A listed field is replaced as sent (an omitted value clears it).
-  google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
+  repeated string x_json_mask = 3 [(buf.validate.field).repeated.min_items = 1];
 }
 
 message DeleteScorecardRequest {
