@@ -26,6 +26,12 @@ service MessageHistory {
   // Readable by every member of the thread the message belongs to.
   rpc GetMessageRevisions(GetMessageRevisionsRequest) returns (GetMessageRevisionsResponse);
 
+  // Finds a message carrying the stored file that the caller may read: an
+  // active member of its thread (or of a thread that absorbed it), a member
+  // who left and saw the message during their membership, or a contact with
+  // an active preview. NOT_FOUND when there is none.
+  rpc CheckFileAccess(CheckFileAccessRequest) returns (CheckFileAccessResponse);
+
 }
 
 // MemberReadState is one member's delivery/read horizon (per-thread message seq;
@@ -472,4 +478,30 @@ message InteractiveCallback {
   string button_code = 3;
   string callback_data = 4;
   int64 reacted_at = 5;
+}
+
+message CheckFileAccessRequest {
+  option (buf.validate.message).cel = {
+    id: "im.message_history.file_access_requires_caller"
+    message: "caller_id is required unless system_call is set"
+    expression: "this.system_call || size(this.caller_id) > 0"
+  };
+
+  int64 file_id = 1 [(buf.validate.field).int64.gt = 0];
+
+  int32 domain_id = 2 [(buf.validate.field).int32.gt = 0];
+
+  string caller_id = 3 [
+    (buf.validate.field).string.uuid = true,
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+
+  // Set by im-gateway-service for callers granted the Webitel "im_read_all"
+  // permission: any message of the domain qualifies.
+  bool system_call = 4;
+}
+
+message CheckFileAccessResponse {
+  string message_id = 1;
+  string thread_id = 2;
 }
