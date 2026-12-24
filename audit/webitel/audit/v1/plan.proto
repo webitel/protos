@@ -1,0 +1,236 @@
+syntax = "proto3";
+
+package webitel.audit.v1;
+
+option go_package = "github.com/webitel/webitel-audit/gen/go/audit/v1;auditv1";
+
+import "buf/validate/validate.proto";
+import "general.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "proto/webitel/option.proto";
+import "webitel/audit/v1/scorecard.proto";
+
+// PlanService manages audit plans: rules that pick finished interactions and assign their evaluation to evaluators.
+service PlanService {
+  option (option.objclass) = "cc_audit_plan";
+  option (option.additional_license) = "QUALITY_AUDITOR";
+
+  rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse) {
+    option (google.api.http) = {
+      post: "/v1/audit/plans"
+      body: "plan"
+    };
+    option (option.access) = ACTION_CREATE;
+  }
+
+  rpc ListPlans(ListPlansRequest) returns (ListPlansResponse) {
+    option (google.api.http) = {
+      get: "/v1/audit/plans"
+    };
+    option (option.access) = ACTION_READ;
+  }
+
+  rpc GetPlan(GetPlanRequest) returns (GetPlanResponse) {
+    option (google.api.http) = {
+      get: "/v1/audit/plans/{id}"
+    };
+    option (option.access) = ACTION_READ;
+  }
+
+  // UpdatePlan changes the fields listed in x_json_mask.
+  rpc UpdatePlan(UpdatePlanRequest) returns (UpdatePlanResponse) {
+    option (google.api.http) = {
+      patch: "/v1/audit/plans/{id}"
+      body: "plan"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // DeletePlan deletes the plan permanently.
+  rpc DeletePlan(DeletePlanRequest) returns (DeletePlanResponse) {
+    option (google.api.http) = {
+      delete: "/v1/audit/plans/{id}"
+    };
+    option (option.access) = ACTION_DELETE;
+  }
+}
+
+message Plan {
+  // Output only.
+  int64 id = 1;
+  // Output only. Unix ms.
+  int64 created_at = 2;
+  // Output only.
+  general.Lookup created_by = 3;
+  // Output only. Unix ms.
+  int64 updated_at = 4;
+  // Output only.
+  general.Lookup updated_by = 5;
+
+  // Required. 3 to 256 characters, unique in the domain.
+  string name = 6 [
+    (buf.validate.field).string = {min_len: 3, max_len: 256},
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  string description = 7 [(buf.validate.field).string.max_len = 516];
+  // Create takes the value as sent; a new plan is disabled unless the client sets it. Enabling needs an enabled
+  // scorecard and at least one evaluator that is not deleted.
+  bool enabled = 8;
+  // Output only. Unix ms of the last switch to enabled; 0 while the plan has never been enabled.
+  int64 enabled_at = 9;
+  // Required. At least one.
+  repeated InteractionType types = 10 [(buf.validate.field).repeated = {
+    unique: true
+    items: {
+      enum: {defined_only: true, not_in: [0]}
+    }
+  }];
+  // 0 or more; the plan with the highest priority wins when several plans match an interaction.
+  int32 priority = 11 [(buf.validate.field).int32.gte = 0];
+
+  // Required. At least one. An interaction matches when it matches every condition.
+  repeated Condition conditions = 12 [(buf.validate.field).repeated.max_items = 50];
+
+  // Required. At least one user or team.
+  Evaluators evaluators = 13;
+  // Required. Percent of the matching interactions to evaluate, 1 to 100; 100 is all of them.
+  int32 volume_percent = 14 [
+    (buf.validate.field).int32 = {gte: 1, lte: 100},
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  // Time to evaluate an assigned interaction, a whole number of hours in seconds; 0 means no due date.
+  int32 due_in_sec = 15 [
+    (buf.validate.field).int32.gte = 0,
+    (buf.validate.field).cel = {
+      id: "audit.plan.due_in_whole_hours"
+      message: "due_in_sec must be a whole number of hours"
+      expression: "this % 3600 == 0"
+    }
+  ];
+
+  // Required. On input only id is read. The scorecard must support every type of the plan.
+  general.Lookup scorecard = 16;
+  // The evaluator may rate with another scorecard that supports the interaction type.
+  bool allow_other_scorecard = 17;
+  // Start the call transcription when the plan creates an evaluation; ignored for other interaction types.
+  bool transcribe = 18;
+}
+
+// Condition is one interaction filter of a plan.
+message Condition {
+  string column = 1 [(buf.validate.field).string = {min_len: 1, max_len: 256}];
+  // Any JSON value, up to 2 KiB; its shape depends on the column.
+  google.protobuf.Value value = 2 [(buf.validate.field).required = true];
+}
+
+// Evaluators is the pool of a plan; a team stands for its members who may create ratings.
+message Evaluators {
+  // On input only id is read.
+  repeated general.Lookup users = 1;
+  // On input only id is read.
+  repeated general.Lookup teams = 2;
+}
+
+message CreatePlanRequest {
+  option (buf.validate.message).cel = {
+    id: "audit.plan.name_required"
+    message: "name is required"
+    expression: "this.plan.name != ''"
+  };
+  option (buf.validate.message).cel = {
+    id: "audit.plan.types_required"
+    message: "at least one interaction type is required"
+    expression: "this.plan.types.size() > 0"
+  };
+  option (buf.validate.message).cel = {
+    id: "audit.plan.conditions_required"
+    message: "at least one condition is required"
+    expression: "this.plan.conditions.size() > 0"
+  };
+  option (buf.validate.message).cel = {
+    id: "audit.plan.evaluators_required"
+    message: "at least one evaluator user or team is required"
+    expression: "this.plan.evaluators.users.size() + this.plan.evaluators.teams.size() > 0"
+  };
+  option (buf.validate.message).cel = {
+    id: "audit.plan.volume_percent_required"
+    message: "volume_percent is required"
+    expression: "this.plan.volume_percent > 0"
+  };
+  option (buf.validate.message).cel = {
+    id: "audit.plan.scorecard_required"
+    message: "scorecard.id is required"
+    expression: "this.plan.scorecard.id > 0"
+  };
+
+  Plan plan = 1 [(buf.validate.field).required = true];
+}
+
+message GetPlanRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  // Fields to return. Empty returns every field. Otherwise scalar fields and scorecard always come back, evaluators
+  // and conditions only when listed.
+  repeated string fields = 2;
+}
+
+message UpdatePlanRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  Plan plan = 2 [(buf.validate.field).required = true];
+  // Fields of the plan to change: name, description, enabled, types, priority, conditions, evaluators, volume_percent,
+  // due_in_sec, scorecard, allow_other_scorecard, transcribe; "*" is all of them. Required: an empty mask is rejected.
+  // A listed field is replaced as sent, evaluators with its users and teams together: an empty value clears an optional
+  // field and is rejected for a required one.
+  repeated string x_json_mask = 3 [(buf.validate.field).repeated.min_items = 1];
+}
+
+message DeletePlanRequest {
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+message CreatePlanResponse {
+  Plan plan = 1;
+}
+
+message GetPlanResponse {
+  Plan plan = 1;
+}
+
+message UpdatePlanResponse {
+  Plan plan = 1;
+}
+
+message DeletePlanResponse {}
+
+message ListPlansRequest {
+  // Page number, starting from 1. Empty returns the first page.
+  int32 page = 1 [(buf.validate.field).int32.gte = 0];
+  // Page size, up to 1000. Empty returns 10 items.
+  int32 size = 2 [(buf.validate.field).int32 = {gte: 0, lte: 1000}];
+
+  // Case-insensitive match of the whole plan name; "*" matches any characters.
+  string q = 3;
+
+  // Comma-separated: id, name, description, priority, enabled, scorecard (by name), created_at, updated_at; "-" prefix
+  // for descending.
+  // Empty sorts by -created_at.
+  string sort = 4;
+  // Empty returns every field except conditions. Otherwise scalar fields and scorecard always come back, evaluators
+  // and conditions only when listed.
+  repeated string fields = 5;
+
+  // Each id list takes at most 100 values; to match more, send several requests.
+  repeated int64 ids = 6 [(buf.validate.field).repeated.max_items = 100];
+  // Plans with at least one of these types.
+  repeated InteractionType types = 7 [(buf.validate.field).repeated.items.enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+  repeated int64 scorecard_ids = 8 [(buf.validate.field).repeated.max_items = 100];
+  optional bool enabled = 9;
+}
+
+message ListPlansResponse {
+  bool next = 1;
+  repeated Plan items = 2;
+}
