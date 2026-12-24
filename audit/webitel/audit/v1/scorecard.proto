@@ -23,14 +23,14 @@ service ScorecardService {
     option (option.access) = ACTION_CREATE;
   }
 
-  rpc SearchScorecards(SearchScorecardsRequest) returns (SearchScorecardsResponse) {
+  rpc ListScorecards(ListScorecardsRequest) returns (ListScorecardsResponse) {
     option (google.api.http) = {
       get: "/v1/audit/scorecards"
     };
     option (option.access) = ACTION_READ;
   }
 
-  rpc ReadScorecard(ReadScorecardRequest) returns (ReadScorecardResponse) {
+  rpc GetScorecard(GetScorecardRequest) returns (GetScorecardResponse) {
     option (google.api.http) = {
       get: "/v1/audit/scorecards/{id}"
     };
@@ -207,7 +207,7 @@ message CreateScorecardRequest {
   Scorecard scorecard = 1 [(buf.validate.field).required = true];
 }
 
-message ReadScorecardRequest {
+message GetScorecardRequest {
   int64 id = 1 [(buf.validate.field).int64.gt = 0];
 }
 
@@ -227,7 +227,7 @@ message CreateScorecardResponse {
   Scorecard scorecard = 1;
 }
 
-message ReadScorecardResponse {
+message GetScorecardResponse {
   Scorecard scorecard = 1;
 }
 
@@ -237,7 +237,7 @@ message UpdateScorecardResponse {
 
 message DeleteScorecardResponse {}
 
-message SearchScorecardsRequest {
+message ListScorecardsRequest {
   // Page number, starting from 1. Empty returns the first page.
   int32 page = 1 [(buf.validate.field).int32.gte = 0];
   // Page size, up to 1000. Empty returns 10 items.
@@ -262,7 +262,7 @@ message SearchScorecardsRequest {
   repeated InteractionType types = 11 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
 }
 
-message SearchScorecardsResponse {
+message ListScorecardsResponse {
   bool next = 1;
   repeated Scorecard items = 2;
 }
