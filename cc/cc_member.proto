@@ -352,14 +352,19 @@ message ChatJoinToQueueRequest {
 }
 
 message EmailJoinToQueueRequest {
-    string email_id  = 1;
     int32 queue_id = 2;
+    // email-service Thread joined to the queue.
+    int64 thread_id = 3;
+    // Idempotency key: the email.message.inbound event that started the Flow.
+    string email_event_id = 4;
 
-    int64 domain_id = 100; // todo
+    int64 domain_id = 100;
 }
 
 message EmailJoinToQueueResponse {
-    string status = 1;
+    int64 attempt_id = 2;
+    // Queue of the attempt, which may differ from the requested one.
+    int32 queue_id = 3;
 }
 
 message DirectAgentToMemberRequest {
