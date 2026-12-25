@@ -28,9 +28,10 @@ service WorkingScheduleService {
     option (google.api.http) = {get: "/wfm/lookups/working_schedules/{id}"};
   }
 
-  // How many agents each hour of a period needs, from the forecast procedure of the team. The
-  // procedure runs on every call and nothing is stored, so edits of the schedule do not change
-  // the result. A team without a forecast calculation gets no hours.
+  // How many agents each hour of a period needs, from the forecast procedure of the team, and
+  // per day the most any of its hours needs. The procedure runs on every call and nothing is
+  // stored, so edits of the schedule do not change the result. A team without a forecast
+  // calculation gets no hours and no days.
   rpc ReadWorkingScheduleForecast(ReadWorkingScheduleForecastRequest) returns (ReadWorkingScheduleForecastResponse) {
     option (option.access) = ACTION_READ;
     option (google.api.http) = {get: "/wfm/lookups/working_schedules/{id}/forecast"};
@@ -203,7 +204,10 @@ message ReadWorkingScheduleForecastRequest {
 }
 
 message ReadWorkingScheduleForecastResponse {
-  repeated ForecastHour items = 2;
+  repeated ForecastHour hours = 2;
+
+  // One number per day, for Week and Month.
+  repeated ForecastDay days = 3;
 }
 
 message ForecastHour {
@@ -216,6 +220,15 @@ message ForecastHour {
 
   // Agents needed.
   int32 agents = 3;
+}
+
+message ForecastDay {
+  // The day in the zone of the schedule's calendar, a date as in DateRange: 00:00 UTC of the
+  // day, epoch milliseconds.
+  int64 date = 1;
+
+  // The most agents an hour of the day needs.
+  int32 agents = 2;
 }
 
 message ReadWorkingSchedulePlannedRequest {
