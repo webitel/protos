@@ -111,8 +111,10 @@ service ConnectionService {
 
   // UpdateConnection updates a connection.
   // An empty credential secret (api_key.value, gcp_service_account.private_key, azure_ad.client_secret)
-  // keeps the stored value; a non-empty one replaces it. Responses never return secrets:
-  // use the *_set flags to see whether a secret is stored.
+  // keeps the stored value; a non-empty one replaces it.
+  // The secret is required when the credentials type or base_url changes; without it the request fails
+  // with INVALID_ARGUMENT.
+  // Responses never return secrets: use the *_set flags to see whether a secret is stored.
   rpc UpdateConnection(UpdateConnectionRequest) returns (UpdateConnectionResponse) {
     option (google.api.http) = {
       patch: "/v1/ai/connections/{id}",
