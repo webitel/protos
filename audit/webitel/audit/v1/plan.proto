@@ -38,11 +38,20 @@ service PlanService {
     option (option.access) = ACTION_READ;
   }
 
-  // UpdatePlan changes the fields listed in x_json_mask.
+  // UpdatePlan changes the fields listed in x_json_mask. It never enables or disables the plan, see SetPlanEnabled.
   rpc UpdatePlan(UpdatePlanRequest) returns (UpdatePlanResponse) {
     option (google.api.http) = {
       patch: "/v1/audit/plans/{id}"
       body: "plan"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // SetPlanEnabled enables or disables the plan; it is the only way to switch an existing plan.
+  rpc SetPlanEnabled(SetPlanEnabledRequest) returns (SetPlanEnabledResponse) {
+    option (google.api.http) = {
+      patch: "/v1/audit/plans/{id}/enabled"
+      body: "*"
     };
     option (option.access) = ACTION_UPDATE;
   }
@@ -75,8 +84,8 @@ message Plan {
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
   string description = 7 [(buf.validate.field).string.max_len = 516];
-  // Create takes the value as sent; a new plan is disabled unless the client sets it. Enabling needs an enabled
-  // scorecard and at least one evaluator that is not deleted.
+  // Create takes the value as sent; a new plan is disabled unless the client sets it. Later only SetPlanEnabled
+  // changes it.
   bool enabled = 8;
   // Output only. Unix ms of the last switch to enabled; 0 while the plan has never been enabled.
   int64 enabled_at = 9;
@@ -186,21 +195,35 @@ message GetPlanRequest {
 
 message UpdatePlanRequest {
   option (buf.validate.message).cel = {
-    id: "audit.plan.remove_pending_enabled"
-    message: "remove_pending needs enabled = false in the same update"
-    expression: "!this.remove_pending || (!this.plan.enabled && this.x_json_mask.exists(p, p == 'enabled' || p == '*'))"
+    id: "audit.plan.enabled_not_updatable"
+    message: "enabled cannot be changed here, use PATCH /v1/audit/plans/{id}/enabled"
+    expression: "!this.x_json_mask.exists(p, p == 'enabled')"
   };
 
   int64 id = 1 [(buf.validate.field).int64.gt = 0];
   Plan plan = 2 [(buf.validate.field).required = true];
-  // Fields of the plan to change: name, description, enabled, types, priority, conditions, evaluators, volume_percent,
-  // due_in_sec, scorecard, allow_other_scorecard, transcribe; "*" is all of them. Required: an empty mask is rejected.
+  // Fields of the plan to change: name, description, types, priority, conditions, evaluators, volume_percent,
+  // due_in_sec, scorecard, allow_other_scorecard, transcribe; "*" is all of them. Required: an empty mask is rejected,
+  // and so is a mask with enabled.
   // A listed field is replaced as sent, evaluators with its users and teams together: an empty value clears an optional
   // field and is rejected for a required one.
   repeated string x_json_mask = 3 [(buf.validate.field).repeated.min_items = 1];
-  // Delete the pending evaluations of the plan; their interactions become not evaluated again. Accepted only when the
-  // same update sets enabled to false. By default they stay in the queues of their evaluators.
-  bool remove_pending = 4;
+}
+
+message SetPlanEnabledRequest {
+  option (buf.validate.message).cel = {
+    id: "audit.plan.remove_pending_enabled"
+    message: "remove_pending needs enabled = false"
+    expression: "!(this.remove_pending && this.enabled)"
+  };
+
+  int64 id = 1 [(buf.validate.field).int64.gt = 0];
+  // Required, false included. Enabling needs an enabled scorecard that supports every type of the plan and at least one
+  // evaluator that is not deleted.
+  optional bool enabled = 2 [(buf.validate.field).required = true];
+  // Delete the pending evaluations of the plan; their interactions become not evaluated again. Accepted only with
+  // enabled = false. By default they stay in the queues of their evaluators.
+  bool remove_pending = 3;
 }
 
 message DeletePlanRequest {
@@ -216,6 +239,10 @@ message GetPlanResponse {
 }
 
 message UpdatePlanResponse {
+  Plan plan = 1;
+}
+
+message SetPlanEnabledResponse {
   Plan plan = 1;
 }
 

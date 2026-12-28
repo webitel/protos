@@ -238,7 +238,7 @@
         ]
       },
       "patch": {
-        "summary": "UpdatePlan changes the fields listed in x_json_mask.",
+        "summary": "UpdatePlan changes the fields listed in x_json_mask. It never enables or disables the plan, see SetPlanEnabled.",
         "operationId": "UpdatePlan",
         "responses": {
           "200": {
@@ -272,7 +272,7 @@
           },
           {
             "name": "x_json_mask",
-            "description": "Fields of the plan to change: name, description, enabled, types, priority, conditions, evaluators, volume_percent,\ndue_in_sec, scorecard, allow_other_scorecard, transcribe; \"*\" is all of them. Required: an empty mask is rejected.\nA listed field is replaced as sent, evaluators with its users and teams together: an empty value clears an optional\nfield and is rejected for a required one.",
+            "description": "Fields of the plan to change: name, description, types, priority, conditions, evaluators, volume_percent,\ndue_in_sec, scorecard, allow_other_scorecard, transcribe; \"*\" is all of them. Required: an empty mask is rejected,\nand so is a mask with enabled.\nA listed field is replaced as sent, evaluators with its users and teams together: an empty value clears an optional\nfield and is rejected for a required one.",
             "in": "query",
             "required": false,
             "type": "array",
@@ -280,13 +280,46 @@
               "type": "string"
             },
             "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "PlanService"
+        ]
+      }
+    },
+    "/v1/audit/plans/{id}/enabled": {
+      "patch": {
+        "summary": "SetPlanEnabled enables or disables the plan; it is the only way to switch an existing plan.",
+        "operationId": "SetPlanEnabled",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.SetPlanEnabledResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
           },
           {
-            "name": "remove_pending",
-            "description": "Delete the pending evaluations of the plan; their interactions become not evaluated again. Accepted only when the\nsame update sets enabled to false. By default they stay in the queues of their evaluators.",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.PlanService.SetPlanEnabledBody"
+            }
           }
         ],
         "tags": [
@@ -1223,7 +1256,7 @@
         },
         "enabled": {
           "type": "boolean",
-          "description": "Create takes the value as sent; a new plan is disabled unless the client sets it. Enabling needs an enabled\nscorecard and at least one evaluator that is not deleted."
+          "description": "Create takes the value as sent; a new plan is disabled unless the client sets it. Later only SetPlanEnabled\nchanges it."
         },
         "enabled_at": {
           "type": "string",
@@ -1300,6 +1333,19 @@
           "format": "int32",
           "description": "Output only. Evaluations of the plan skipped by the evaluator.",
           "readOnly": true
+        }
+      }
+    },
+    "webitel.audit.v1.PlanService.SetPlanEnabledBody": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Required, false included. Enabling needs an enabled scorecard that supports every type of the plan and at least one\nevaluator that is not deleted."
+        },
+        "remove_pending": {
+          "type": "boolean",
+          "description": "Delete the pending evaluations of the plan; their interactions become not evaluated again. Accepted only with\nenabled = false. By default they stay in the queues of their evaluators."
         }
       }
     },
@@ -1518,6 +1564,14 @@
             "$ref": "#/definitions/webitel.audit.v1.InteractionType"
           },
           "description": "At least one on write."
+        }
+      }
+    },
+    "webitel.audit.v1.SetPlanEnabledResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
         }
       }
     },
