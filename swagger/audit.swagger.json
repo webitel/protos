@@ -208,7 +208,7 @@
         ]
       },
       "delete": {
-        "summary": "DeletePlan deletes the plan permanently.",
+        "summary": "DeletePlan deletes the plan and its pending evaluations permanently. A plan with completed evaluations cannot be\ndeleted, only disabled.",
         "operationId": "DeletePlan",
         "responses": {
           "200": {
@@ -280,6 +280,13 @@
               "type": "string"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "remove_pending",
+            "description": "Delete the pending evaluations of the plan; their interactions become not evaluated again. Accepted only when the\nsame update sets enabled to false. By default they stay in the queues of their evaluators.",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "tags": [
@@ -1269,6 +1276,30 @@
         "transcribe": {
           "type": "boolean",
           "description": "Start the call transcription when the plan creates an evaluation; ignored for other interaction types."
+        },
+        "pending_count": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Output only. Evaluations of the plan that wait for the evaluator, overdue ones included.",
+          "readOnly": true
+        },
+        "overdue_count": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Output only. Pending evaluations past their due date; one without a due date is never overdue.",
+          "readOnly": true
+        },
+        "completed_count": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Output only. Completed evaluations of the plan; the plan cannot be deleted when it is above 0.",
+          "readOnly": true
+        },
+        "skipped_count": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Output only. Evaluations of the plan skipped by the evaluator.",
+          "readOnly": true
         }
       }
     },

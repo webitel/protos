@@ -47,7 +47,8 @@ service PlanService {
     option (option.access) = ACTION_UPDATE;
   }
 
-  // DeletePlan deletes the plan permanently.
+  // DeletePlan deletes the plan and its pending evaluations permanently. A plan with completed evaluations cannot be
+  // deleted, only disabled.
   rpc DeletePlan(DeletePlanRequest) returns (DeletePlanResponse) {
     option (google.api.http) = {
       delete: "/v1/audit/plans/{id}"
@@ -115,6 +116,15 @@ message Plan {
   bool allow_other_scorecard = 17;
   // Start the call transcription when the plan creates an evaluation; ignored for other interaction types.
   bool transcribe = 18;
+
+  // Output only. Evaluations of the plan that wait for the evaluator, overdue ones included.
+  int32 pending_count = 19;
+  // Output only. Pending evaluations past their due date; one without a due date is never overdue.
+  int32 overdue_count = 20;
+  // Output only. Completed evaluations of the plan; the plan cannot be deleted when it is above 0.
+  int32 completed_count = 21;
+  // Output only. Evaluations of the plan skipped by the evaluator.
+  int32 skipped_count = 22;
 }
 
 // Condition is one interaction filter of a plan.
@@ -175,6 +185,12 @@ message GetPlanRequest {
 }
 
 message UpdatePlanRequest {
+  option (buf.validate.message).cel = {
+    id: "audit.plan.remove_pending_enabled"
+    message: "remove_pending needs enabled = false in the same update"
+    expression: "!this.remove_pending || (!this.plan.enabled && this.x_json_mask.exists(p, p == 'enabled' || p == '*'))"
+  };
+
   int64 id = 1 [(buf.validate.field).int64.gt = 0];
   Plan plan = 2 [(buf.validate.field).required = true];
   // Fields of the plan to change: name, description, enabled, types, priority, conditions, evaluators, volume_percent,
@@ -182,6 +198,9 @@ message UpdatePlanRequest {
   // A listed field is replaced as sent, evaluators with its users and teams together: an empty value clears an optional
   // field and is rejected for a required one.
   repeated string x_json_mask = 3 [(buf.validate.field).repeated.min_items = 1];
+  // Delete the pending evaluations of the plan; their interactions become not evaluated again. Accepted only when the
+  // same update sets enabled to false. By default they stay in the queues of their evaluators.
+  bool remove_pending = 4;
 }
 
 message DeletePlanRequest {
