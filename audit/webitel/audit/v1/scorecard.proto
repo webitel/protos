@@ -7,7 +7,6 @@ option go_package = "github.com/webitel/webitel-audit/gen/go/audit/v1;auditv1";
 import "buf/validate/validate.proto";
 import "general.proto";
 import "google/api/annotations.proto";
-import "google/protobuf/field_mask.proto";
 import "proto/webitel/option.proto";
 
 // ScorecardService manages audit scorecards (audit forms).
@@ -23,21 +22,21 @@ service ScorecardService {
     option (option.access) = ACTION_CREATE;
   }
 
-  rpc SearchScorecards(SearchScorecardsRequest) returns (SearchScorecardsResponse) {
+  rpc ListScorecards(ListScorecardsRequest) returns (ListScorecardsResponse) {
     option (google.api.http) = {
       get: "/v1/audit/scorecards"
     };
     option (option.access) = ACTION_READ;
   }
 
-  rpc ReadScorecard(ReadScorecardRequest) returns (ReadScorecardResponse) {
+  rpc GetScorecard(GetScorecardRequest) returns (GetScorecardResponse) {
     option (google.api.http) = {
       get: "/v1/audit/scorecards/{id}"
     };
     option (option.access) = ACTION_READ;
   }
 
-  // UpdateScorecard changes the fields listed in update_mask.
+  // UpdateScorecard changes the fields listed in x_json_mask.
   rpc UpdateScorecard(UpdateScorecardRequest) returns (UpdateScorecardResponse) {
     option (google.api.http) = {
       patch: "/v1/audit/scorecards/{id}"
@@ -207,7 +206,7 @@ message CreateScorecardRequest {
   Scorecard scorecard = 1 [(buf.validate.field).required = true];
 }
 
-message ReadScorecardRequest {
+message GetScorecardRequest {
   int64 id = 1 [(buf.validate.field).int64.gt = 0];
 }
 
@@ -216,7 +215,7 @@ message UpdateScorecardRequest {
   Scorecard scorecard = 2 [(buf.validate.field).required = true];
   // Fields of scorecard to change: name, description, enabled, types, teams, items; "*" is all of them.
   // Required: an empty mask is rejected. A listed field is replaced as sent (an omitted value clears it).
-  google.protobuf.FieldMask update_mask = 3 [(buf.validate.field).required = true];
+  repeated string x_json_mask = 3 [(buf.validate.field).repeated.min_items = 1];
 }
 
 message DeleteScorecardRequest {
@@ -227,7 +226,7 @@ message CreateScorecardResponse {
   Scorecard scorecard = 1;
 }
 
-message ReadScorecardResponse {
+message GetScorecardResponse {
   Scorecard scorecard = 1;
 }
 
@@ -237,7 +236,7 @@ message UpdateScorecardResponse {
 
 message DeleteScorecardResponse {}
 
-message SearchScorecardsRequest {
+message ListScorecardsRequest {
   // Page number, starting from 1. Empty returns the first page.
   int32 page = 1 [(buf.validate.field).int32.gte = 0];
   // Page size, up to 1000. Empty returns 10 items.
@@ -262,7 +261,7 @@ message SearchScorecardsRequest {
   repeated InteractionType types = 11 [(buf.validate.field).repeated.items.enum = {defined_only: true, not_in: [0]}];
 }
 
-message SearchScorecardsResponse {
+message ListScorecardsResponse {
   bool next = 1;
   repeated Scorecard items = 2;
 }

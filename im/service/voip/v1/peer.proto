@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package webitel.im.service.voip.v1;
+
+option go_package = "github.com/webitel/im-account-service/proto/gen/im/service/voip/v1;voippb";
+
+// InputPeer is the party (peer) identity input: a set of the identification options
+// of the Contact, the IM end-User (VIA the App) or the device (session).
+// The field using it documents the options it supports and how ; e.g. [ContactRequest.from].
+message InputPeer {
+  // Peer identification type
+  oneof kind {
+    // IM Contact: im-contact.id (UUID) -or- SIP AOR user, base64url(im-contact.id).
+    // Any Contact kind: IM end-User, [bot], [webitel] user ..
+    string id = 1;
+    // IM end-User VIA the App: the Contact signed-in VIA the App ; NOT the device (session).
+    InputUser user = 2;
+    // IM account session (device): im_account.session.id (UUID) ; e.g. the SIP authenticated device (auth_id).
+    // Resolves the Contact, the device and the App the session is signed-in VIA.
+    string session_id = 3;
+    // TODO: group (thread) calls
+    // string dialog_id = 4; // im_thread.thread_dialog.id (UUID) ; member.(side).id
+  }
+}
+
+// InputUser is the IM end-User VIA the App.
+message InputUser {
+  // im-contact.id (UUID) -or- SIP AOR user, base64url(im-contact.id).
+  string id = 1;
+  // [VIA] app.(client).id (UUID) ; the App the end-User is signed-in VIA.
+  string app = 2;
+}

@@ -4934,6 +4934,28 @@
             "in": "query",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "resource_group_id",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -14900,7 +14922,8 @@
                 "max_login_attempts",
                 "block_login_time",
                 "auto_generate_extension_number",
-                "notification_display_timeout"
+                "notification_display_timeout",
+                "open_new_interaction_card"
               ]
             },
             "collectionFormat": "multi"
@@ -16379,6 +16402,10 @@
           "type": "integer",
           "format": "int32",
           "description": "Maximum number of members allowed in the queue."
+        },
+        "description": {
+          "type": "string",
+          "description": "Queue description; returned only when requested in fields."
         }
       },
       "description": "AgentInQueue represents agent assignment\nand configuration within a specific queue."
@@ -17181,6 +17208,55 @@
         },
         "user_deactivated": {
           "type": "boolean"
+        },
+        "team_admin": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.Lookup"
+          },
+          "description": "Team admins (agent id)."
+        },
+        "last_month_score": {
+          "$ref": "#/definitions/engine.AgentStatusStatisticItem.Score",
+          "description": "Audit rates of the last 30 days, whatever the requested time."
+        },
+        "activity_types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.AgentStatusStatisticItem.ActivityType"
+          }
+        }
+      }
+    },
+    "engine.AgentStatusStatisticItem.ActivityType": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/definitions/engine.Lookup"
+        },
+        "duration": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "Seconds spent online with a given online status within the requested time."
+    },
+    "engine.AgentStatusStatisticItem.Score": {
+      "type": "object",
+      "properties": {
+        "required_avg": {
+          "type": "number",
+          "format": "float"
+        },
+        "optional_avg": {
+          "type": "number",
+          "format": "float"
+        },
+        "count": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -19332,6 +19408,9 @@
         },
         "parameters": {
           "$ref": "#/definitions/engine.OutboundResourceParameters"
+        },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
         }
       }
     },
@@ -22800,6 +22879,9 @@
         },
         "parameters": {
           "$ref": "#/definitions/engine.OutboundResourceParameters"
+        },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
         }
       }
     },
@@ -22941,6 +23023,17 @@
         }
       }
     },
+    "engine.OutboundResourceType": {
+      "type": "string",
+      "enum": [
+        "type_unspecified",
+        "gateway",
+        "app"
+      ],
+      "default": "type_unspecified",
+      "description": "- type_unspecified: Not set: [gateway] on create/update ; never returned\n - gateway: Through the SIP gateway (default)\n - app: To the Mobile Voice SDK application: the destination is the IM contact, no gateway required",
+      "title": "How the outbound resource originates a call."
+    },
     "engine.OutboundResourceService.CreateOutboundResourceDisplayBody": {
       "type": "object",
       "properties": {
@@ -23028,6 +23121,9 @@
         },
         "parameters": {
           "$ref": "#/definitions/engine.OutboundResourceParameters"
+        },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
         }
       }
     },
@@ -23088,6 +23184,9 @@
         },
         "parameters": {
           "$ref": "#/definitions/engine.OutboundResourceParameters"
+        },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
         }
       }
     },
@@ -25319,7 +25418,8 @@
         "max_login_attempts",
         "block_login_time",
         "auto_generate_extension_number",
-        "notification_display_timeout"
+        "notification_display_timeout",
+        "open_new_interaction_card"
       ],
       "default": "empty_system_settings_name"
     },

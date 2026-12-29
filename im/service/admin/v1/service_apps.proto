@@ -4,6 +4,7 @@ package webitel.im.service.admin.v1;
 
 import "service/admin/v1/application.proto";
 import "service/admin/v1/application_input.proto";
+import "service/admin/v1/application_push.proto";
 
 import "google/rpc/status.proto";
 
@@ -19,7 +20,22 @@ service Applications {
   rpc CreateApp(CreateAppRequest) returns (Application);
   // Update Application configuration
   rpc UpdateApp(UpdateAppRequest) returns (Application);
+  // Get the plaintext Web Push (VAPID) key pair of the Application.
+  // Restricted to trusted internal clients (mTLS).
+  rpc GetWebPushSecret(GetWebPushSecretRequest) returns (GetWebPushSecretResponse);
   // rpc RevokeApp(RevokeAppRequest) returns ();
+}
+
+// Request to get the Web Push secret of the Application.
+message GetWebPushSecretRequest {
+  // Application ID.
+  string app_id = 1;
+}
+
+// Web Push secret of the Application.
+message GetWebPushSecretResponse {
+  // VAPID key pair with the plaintext private key and the current subject.
+  PushWebPushClient web_push = 1;
 }
 
 // 

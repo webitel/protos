@@ -9,9 +9,10 @@ option go_package = "github.com/webitel/im-provider-service/gen/go/api/v1;impb";
 // --- Base Entities ---
 
 // ProviderStatusCapabilities declares which delivery-status receipts the
-// channel emits. A channel without a capability leaves messages in the last
-// reachable state; the UI uses these flags to avoid drawing unreachable
-// status marks.
+// channel emits and which message operations it carries to the chat partner.
+// A channel without a receipt leaves messages in the last reachable state; the
+// UI uses these flags to avoid drawing unreachable status marks and offering
+// operations the partner would not see.
 message ProviderStatusCapabilities {
   // The channel emits delivery receipts.
   bool delivered = 1;
@@ -21,6 +22,12 @@ message ProviderStatusCapabilities {
   bool failed = 3;
   // The channel can forward a native "typing…" indicator to the chat partner.
   bool typing = 4;
+  // A reply reaches the chat partner as a native quote of the original message.
+  bool reply = 5;
+  // An edit of a sent message reaches the chat partner.
+  bool edit = 6;
+  // A deletion of a sent message reaches the chat partner.
+  bool delete = 7;
 }
 
 message ProviderSummary {
@@ -34,7 +41,7 @@ message ProviderSummary {
   int64 created_at = 8; // Unix timestamp in milliseconds
   int64 updated_at = 9; // Unix timestamp in milliseconds
 
-  // Delivery-status receipts the channel is able to produce; unset when no
+  // Delivery-status receipts and message operations of the channel; unset when no
   // provider adapter is registered for the channel type.
   ProviderStatusCapabilities capabilities = 10;
 

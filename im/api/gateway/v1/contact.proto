@@ -28,7 +28,6 @@ service Contacts {
 
 message LocateConatctRequest {
     string id = 1;
-    int64 domain_id = 2;
 }
 
 message LocateContactResponse{
@@ -93,6 +92,17 @@ message ContactList {
   repeated Contact items = 4;
 }
 
+// MessageCapabilities declares which operations on messages the contact is
+// guaranteed to see in the channel they write through.
+message MessageCapabilities {
+  // A reply is shown to the contact as a quote of the original message.
+  bool reply = 1;
+  // An edit of a sent message is shown to the contact.
+  bool edit = 2;
+  // A deletion of a sent message is applied on the contact's side.
+  bool delete = 3;
+}
+
 // Contact represents an external messaging identity.
 message Contact {
 
@@ -133,4 +143,12 @@ string id = 12;
 
 // Phone number in E.164 format (e.g. +380671234567). Empty if unknown.
 string phone = 13;
+
+// Message operations supported by the channel the contact reaches the thread
+// through: the provider gate, or Webitel itself for contacts without a gate
+// (portal, widget and mobile application clients, operators, bots).
+// Set for the contacts of thread members only, since one contact may use
+// different channels in different threads. Unset when the channel cannot be
+// resolved: treat every operation as unsupported.
+MessageCapabilities capabilities = 14;
 }

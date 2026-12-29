@@ -5156,6 +5156,26 @@
             "type": "boolean",
             "name": "enabled",
             "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "resource_id",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "resource_group_id",
+            "in": "query"
           }
         ],
         "responses": {
@@ -31082,7 +31102,7 @@
           },
           {
             "type": "string",
-            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"",
+            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nSupported keys include \"created_at\", \"updated_at\", \"subject\", \"name\"\n(the other participant's display name as seen by the caller; bots sort\nlast), \"joined_at\" (the caller's join time; threads without it sort last),\n\"channel_name\" and \"queue_name\".",
             "name": "sort",
             "in": "query"
           },
@@ -31139,6 +31159,23 @@
             "type": "string",
             "description": "Sort value of that thread as returned in next_cursor. Unset when the\nthread had no value for the sort field (e.g. no queue).",
             "name": "cursor.value",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "description": "Return only threads the caller received from a contact center queue and\nstill works on: the caller's membership carries a queue. Internal chats\nand threads whose task has ended (the agent was removed) are excluded.\nIgnored when false.",
+            "name": "queued",
+            "in": "query"
+          },
+          {
+            "enum": [
+              "THREAD_SEARCH_QUERY_SCOPE_ALL",
+              "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+            ],
+            "type": "string",
+            "default": "THREAD_SEARCH_QUERY_SCOPE_ALL",
+            "description": "Scope of the free-text query q. Default ALL keeps the existing behavior.\nCOUNTERPARTS matches q only against the other participants' display names\nas seen by the caller. Ignored when q is empty.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+            "name": "q_scope",
             "in": "query"
           }
         ],
@@ -38490,7 +38527,8 @@
                 "auto_deletion_period",
                 "max_login_attempts",
                 "block_login_time",
-                "notification_display_timeout"
+                "notification_display_timeout",
+                "open_new_interaction_card"
               ],
               "type": "string"
             },
@@ -42166,6 +42204,31 @@
             "collectionFormat": "multi",
             "name": "id",
             "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "enum": [
+                "UnknownSource",
+                "UploadSource",
+                "TtsSource",
+                "PersonalGreetingSource"
+              ],
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "name": "source",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "created_by",
+            "in": "query"
           }
         ],
         "responses": {
@@ -45127,6 +45190,13 @@
             "type": "boolean",
             "name": "enable",
             "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "[optional] new period from now; 0 means no expiry; absent keeps current",
+            "name": "expiry_days",
+            "in": "query"
           }
         ],
         "responses": {
@@ -45244,6 +45314,13 @@
           {
             "type": "boolean",
             "name": "enable",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "[optional] new period from now; 0 means no expiry; absent keeps current",
+            "name": "expiry_days",
             "in": "query"
           }
         ],
@@ -45491,12 +45568,566 @@
         }
       }
     },
+    "/v1/audit/plans": {
+      "get": {
+        "tags": [
+          "PlanService"
+        ],
+        "operationId": "ListPlans",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page size, up to 1000. Empty returns 10 items.",
+            "name": "size",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Case-insensitive match of the whole plan name; \"*\" matches any characters.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Comma-separated: id, name, description, priority, enabled, scorecard (by name), created_at, updated_at; \"-\" prefix\nfor descending.\nEmpty sorts by -created_at.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Empty returns every field except conditions. Otherwise scalar fields and scorecard always come back, evaluators\nand conditions only when listed.",
+            "name": "fields",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "description": "Each id list takes at most 100 values; to match more, send several requests.",
+            "name": "ids",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "enum": [
+                "INTERACTION_TYPE_UNSPECIFIED",
+                "INTERACTION_TYPE_CALL",
+                "INTERACTION_TYPE_CHAT",
+                "INTERACTION_TYPE_EMAIL"
+              ],
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Plans with at least one of these types.",
+            "name": "types",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "scorecard_ids",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "enabled",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.ListPlansResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "PlanService"
+        ],
+        "operationId": "CreatePlan",
+        "parameters": [
+          {
+            "name": "plan",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Plan"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.CreatePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/plans/{id}": {
+      "get": {
+        "tags": [
+          "PlanService"
+        ],
+        "operationId": "GetPlan",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Fields to return. Empty returns every field. Otherwise scalar fields and scorecard always come back, evaluators\nand conditions only when listed.",
+            "name": "fields",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.GetPlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "PlanService"
+        ],
+        "summary": "DeletePlan deletes the plan and its pending evaluations permanently. A plan with completed evaluations cannot be\ndeleted, only disabled.",
+        "operationId": "DeletePlan",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.DeletePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "PlanService"
+        ],
+        "summary": "UpdatePlan changes the fields listed in x_json_mask. It never enables or disables the plan, see SetPlanEnabled.",
+        "operationId": "UpdatePlan",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "plan",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Plan"
+            }
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Fields of the plan to change: name, description, types, priority, conditions, evaluators, volume_percent,\ndue_in_sec, scorecard, allow_other_scorecard, transcribe; \"*\" is all of them. Required: an empty mask is rejected,\nand so is a mask with enabled.\nA listed field is replaced as sent, evaluators with its users and teams together: an empty value clears an optional\nfield and is rejected for a required one.",
+            "name": "x_json_mask",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.UpdatePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/plans/{id}/enabled": {
+      "patch": {
+        "tags": [
+          "PlanService"
+        ],
+        "summary": "SetPlanEnabled enables or disables the plan; it is the only way to switch an existing plan.",
+        "operationId": "SetPlanEnabled",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.PlanService.SetPlanEnabledBody"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.SetPlanEnabledResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/ratings": {
+      "get": {
+        "tags": [
+          "RatingService"
+        ],
+        "operationId": "ListRatings",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page size, up to 1000. Empty returns 10 items.",
+            "name": "size",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Case-insensitive match of the whole rating comment; \"*\" matches any characters.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Comma-separated: id, created_at, updated_at, score_required, score_optional; \"-\" prefix for descending.\nEmpty sorts by id.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Empty returns every field except answers and items. Otherwise scalar fields always come back, answers and items\nonly when listed; with either of them, size is at most 50.",
+            "name": "fields",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "description": "Each id list takes at most 100 values; to match more, send several requests.",
+            "name": "ids",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "name": "interaction_ids",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "scorecard_ids",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "description": "User ids of the rated agents.",
+            "name": "rated_user_ids",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "created_at.from",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "created_at.to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.ListRatingsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "RatingService"
+        ],
+        "summary": "CreateRating rates a call or a chat. The rating keeps the scorecard items it was made with,\nso later scorecard changes alter neither its items nor its score.",
+        "operationId": "CreateRating",
+        "parameters": [
+          {
+            "name": "rating",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Rating"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.CreateRatingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/ratings/{id}": {
+      "get": {
+        "tags": [
+          "RatingService"
+        ],
+        "operationId": "GetRating",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Fields to return. Empty returns every field.",
+            "name": "fields",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.GetRatingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "RatingService"
+        ],
+        "summary": "DeleteRating deletes the rating permanently; the scorecard stays not editable.",
+        "operationId": "DeleteRating",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.DeleteRatingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "RatingService"
+        ],
+        "summary": "UpdateRating changes the fields listed in x_json_mask; the score is recalculated on the rating's own items, and\nonly when the answers change.",
+        "operationId": "UpdateRating",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "rating",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Rating"
+            }
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Fields of the rating to change: answers, comment; \"*\" is all of them. Required: an empty mask is rejected.",
+            "name": "x_json_mask",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.UpdateRatingResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
     "/v1/audit/scorecards": {
       "get": {
         "tags": [
           "ScorecardService"
         ],
-        "operationId": "SearchScorecards",
+        "operationId": "ListScorecards",
         "parameters": [
           {
             "type": "integer",
@@ -45520,7 +46151,7 @@
           },
           {
             "type": "string",
-            "description": "Comma-separated: id, name, description, enabled, editable, created_at, updated_at; \"-\" prefix for descending.\nEmpty sorts by -created_at; with user_id set, empty puts the forms of the user's teams first, then sorts by name.",
+            "description": "Comma-separated: id, name, description, enabled, editable, created_at, updated_at; \"-\" prefix for descending.\nEmpty sorts by -created_at.",
             "name": "sort",
             "in": "query"
           },
@@ -45591,7 +46222,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/webitel.audit.v1.SearchScorecardsResponse"
+              "$ref": "#/definitions/webitel.audit.v1.ListScorecardsResponse"
             }
           },
           "default": {
@@ -45638,7 +46269,7 @@
         "tags": [
           "ScorecardService"
         ],
-        "operationId": "ReadScorecard",
+        "operationId": "GetScorecard",
         "parameters": [
           {
             "type": "string",
@@ -45652,7 +46283,7 @@
           "200": {
             "description": "A successful response.",
             "schema": {
-              "$ref": "#/definitions/webitel.audit.v1.ReadScorecardResponse"
+              "$ref": "#/definitions/webitel.audit.v1.GetScorecardResponse"
             }
           },
           "default": {
@@ -45697,7 +46328,7 @@
         "tags": [
           "ScorecardService"
         ],
-        "summary": "UpdateScorecard changes the fields listed in update_mask.",
+        "summary": "UpdateScorecard changes the fields listed in x_json_mask.",
         "operationId": "UpdateScorecard",
         "parameters": [
           {
@@ -45714,6 +46345,16 @@
             "schema": {
               "$ref": "#/definitions/webitel.audit.v1.Scorecard"
             }
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Fields of scorecard to change: name, description, enabled, types, teams, items; \"*\" is all of them.\nRequired: an empty mask is rejected. A listed field is replaced as sent (an omitted value clears it).",
+            "name": "x_json_mask",
+            "in": "query"
           }
         ],
         "responses": {
@@ -48168,8 +48809,8 @@
                         "$ref": "#/definitions/wfmAgentScheduleShiftPause"
                       }
                     },
-                    "planner_run_id": {
-                      "description": "Set by the server for a planner's shift: the planning run that wrote it.",
+                    "planning_job_id": {
+                      "description": "Set by the server for a planner's shift: the planning job that wrote it.",
                       "type": "string",
                       "format": "int64"
                     },
@@ -49682,6 +50323,69 @@
         }
       }
     },
+    "/wfm/lookups/working_schedules/{id}/plan": {
+      "post": {
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Queues planning and returns the job; writes refuse with storage.working_schedule.planning\nuntil it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,\nno_working_conditions; service.working_schedule.empty_forecast_calculation.",
+        "operationId": "WorkingScheduleService_PlanWorkingSchedule",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "etag": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmPlanWorkingScheduleResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "WorkingScheduleService"
+        ],
+        "summary": "Cancels the queued or running job. Refusals: storage.job.finished.",
+        "operationId": "WorkingScheduleService_CancelWorkingSchedulePlanning",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmCancelWorkingSchedulePlanningResponse"
+            }
+          }
+        }
+      }
+    },
     "/wfm/lookups/working_schedules/{id}/planned": {
       "get": {
         "tags": [
@@ -49829,7 +50533,7 @@
                       "format": "int64"
                     },
                     "etag": {
-                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
+                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
                       "type": "string"
                     },
                     "extra_skills": {
@@ -49839,6 +50543,12 @@
                         "type": "object",
                         "$ref": "#/definitions/wfmLookupEntity"
                       }
+                    },
+                    "has_shifts": {
+                      "type": "boolean"
+                    },
+                    "last_planning": {
+                      "$ref": "#/definitions/wfmPlanningJob"
                     },
                     "name": {
                       "type": "string"
@@ -56802,6 +57512,10 @@
           "type": "integer",
           "format": "int32"
         },
+        "description": {
+          "description": "Queue description; returned only when requested in fields.",
+          "type": "string"
+        },
         "enabled": {
           "description": "Indicates whether the queue is enabled.",
           "type": "boolean"
@@ -57548,6 +58262,13 @@
     "engine.AgentStatusStatisticItem": {
       "type": "object",
       "properties": {
+        "activity_types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.AgentStatusStatisticItem.ActivityType"
+          }
+        },
         "agent_id": {
           "type": "integer",
           "format": "int32"
@@ -57568,6 +58289,10 @@
         },
         "extension": {
           "type": "string"
+        },
+        "last_month_score": {
+          "description": "Audit rates of the last 30 days, whatever the requested time.",
+          "$ref": "#/definitions/engine.AgentStatusStatisticItem.Score"
         },
         "name": {
           "type": "string"
@@ -57629,11 +58354,49 @@
         "team": {
           "$ref": "#/definitions/engine.Lookup"
         },
+        "team_admin": {
+          "description": "Team admins (agent id).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/engine.Lookup"
+          }
+        },
         "user": {
           "$ref": "#/definitions/engine.Lookup"
         },
         "user_deactivated": {
           "type": "boolean"
+        }
+      }
+    },
+    "engine.AgentStatusStatisticItem.ActivityType": {
+      "description": "Seconds spent online with a given online status within the requested time.",
+      "type": "object",
+      "properties": {
+        "duration": {
+          "type": "string",
+          "format": "int64"
+        },
+        "status": {
+          "$ref": "#/definitions/engine.Lookup"
+        }
+      }
+    },
+    "engine.AgentStatusStatisticItem.Score": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "string",
+          "format": "int64"
+        },
+        "optional_avg": {
+          "type": "number",
+          "format": "float"
+        },
+        "required_avg": {
+          "type": "number",
+          "format": "float"
         }
       }
     },
@@ -59779,6 +60542,9 @@
         "rps": {
           "type": "integer",
           "format": "int32"
+        },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
         },
         "variables": {
           "type": "object",
@@ -63241,6 +64007,9 @@
           "type": "integer",
           "format": "int32"
         },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
+        },
         "updated_at": {
           "type": "string",
           "format": "int64"
@@ -63476,6 +64245,9 @@
           "type": "integer",
           "format": "int32"
         },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
+        },
         "variables": {
           "type": "object",
           "additionalProperties": {
@@ -63536,6 +64308,9 @@
           "type": "integer",
           "format": "int32"
         },
+        "type": {
+          "$ref": "#/definitions/engine.OutboundResourceType"
+        },
         "variables": {
           "type": "object",
           "additionalProperties": {
@@ -63568,6 +64343,17 @@
           "format": "int32"
         }
       }
+    },
+    "engine.OutboundResourceType": {
+      "description": "- type_unspecified: Not set: [gateway] on create/update ; never returned\n - gateway: Through the SIP gateway (default)\n - app: To the Mobile Voice SDK application: the destination is the IM contact, no gateway required",
+      "type": "string",
+      "title": "How the outbound resource originates a call.",
+      "default": "type_unspecified",
+      "enum": [
+        "type_unspecified",
+        "gateway",
+        "app"
+      ]
     },
     "engine.OutboundResourceViewGroup": {
       "type": "object",
@@ -65772,7 +66558,8 @@
         "auto_deletion_period",
         "max_login_attempts",
         "block_login_time",
-        "notification_display_timeout"
+        "notification_display_timeout",
+        "open_new_interaction_card"
       ]
     },
     "engine.SystemSettingService.PatchSystemSettingBody": {
@@ -66552,6 +67339,19 @@
         },
         "name": {
           "type": "string"
+        }
+      }
+    },
+    "general.Range": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "int64"
+        },
+        "to": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -68426,6 +69226,9 @@
           "type": "string",
           "format": "int64"
         },
+        "source": {
+          "$ref": "#/definitions/storage.MediaFileSource"
+        },
         "updated_at": {
           "type": "string",
           "format": "int64"
@@ -68434,6 +69237,16 @@
           "$ref": "#/definitions/engine.Lookup"
         }
       }
+    },
+    "storage.MediaFileSource": {
+      "type": "string",
+      "default": "UnknownSource",
+      "enum": [
+        "UnknownSource",
+        "UploadSource",
+        "TtsSource",
+        "PersonalGreetingSource"
+      ]
     },
     "storage.MovePositionFilePolicyResponse": {
       "type": "object",
@@ -69213,6 +70026,46 @@
       "description": "Empty response for satisfaction submission.",
       "type": "object"
     },
+    "webitel.audit.v1.Answer": {
+      "type": "object",
+      "properties": {
+        "comment": {
+          "description": "Required for a score at or below the comment threshold, a picked option with comment_required and a \"yes\" to a\ncriterion with comment_required; refused without an answer.",
+          "type": "string"
+        },
+        "criterion_id": {
+          "type": "string"
+        },
+        "na": {
+          "description": "Not applicable: only for a criterion with allow_na; out of the score and its maximum.",
+          "type": "boolean"
+        },
+        "option_id": {
+          "description": "Choice criterion: the picked option.",
+          "type": "string"
+        },
+        "score": {
+          "description": "Score criterion: a value of its scale. -15 to 15.",
+          "type": "number",
+          "format": "float"
+        },
+        "updated_at": {
+          "description": "Output only. Unix ms of the last change of this answer.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "updated_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        },
+        "yes": {
+          "description": "Yes criterion: true is yes, false is no.",
+          "type": "boolean"
+        }
+      }
+    },
     "webitel.audit.v1.Choice": {
       "type": "object",
       "properties": {
@@ -69231,6 +70084,34 @@
           "description": "1.00 to 10.00, at most two decimals.",
           "type": "number",
           "format": "double"
+        }
+      }
+    },
+    "webitel.audit.v1.Condition": {
+      "description": "Condition is one interaction filter of a plan.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "value": {
+          "description": "Any JSON value, up to 2 KiB; its shape depends on the column."
+        }
+      }
+    },
+    "webitel.audit.v1.CreatePlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
+    },
+    "webitel.audit.v1.CreateRatingResponse": {
+      "type": "object",
+      "properties": {
+        "rating": {
+          "$ref": "#/definitions/webitel.audit.v1.Rating"
         }
       }
     },
@@ -69269,8 +70150,60 @@
         }
       }
     },
+    "webitel.audit.v1.DeletePlanResponse": {
+      "type": "object"
+    },
+    "webitel.audit.v1.DeleteRatingResponse": {
+      "type": "object"
+    },
     "webitel.audit.v1.DeleteScorecardResponse": {
       "type": "object"
+    },
+    "webitel.audit.v1.Evaluators": {
+      "description": "Evaluators is the pool of a plan; a team stands for its members who may create ratings.",
+      "type": "object",
+      "properties": {
+        "teams": {
+          "description": "On input only id is read.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/general.Lookup"
+          }
+        },
+        "users": {
+          "description": "On input only id is read.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/general.Lookup"
+          }
+        }
+      }
+    },
+    "webitel.audit.v1.GetPlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
+    },
+    "webitel.audit.v1.GetRatingResponse": {
+      "type": "object",
+      "properties": {
+        "rating": {
+          "$ref": "#/definitions/webitel.audit.v1.Rating"
+        }
+      }
+    },
+    "webitel.audit.v1.GetScorecardResponse": {
+      "type": "object",
+      "properties": {
+        "scorecard": {
+          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+        }
+      }
     },
     "webitel.audit.v1.Group": {
       "type": "object",
@@ -69314,6 +70247,51 @@
         }
       }
     },
+    "webitel.audit.v1.ListPlansResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Plan"
+          }
+        },
+        "next": {
+          "type": "boolean"
+        }
+      }
+    },
+    "webitel.audit.v1.ListRatingsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Rating"
+          }
+        },
+        "next": {
+          "type": "boolean"
+        }
+      }
+    },
+    "webitel.audit.v1.ListScorecardsResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+          }
+        },
+        "next": {
+          "type": "boolean"
+        }
+      }
+    },
     "webitel.audit.v1.Option": {
       "type": "object",
       "properties": {
@@ -69335,11 +70313,236 @@
         }
       }
     },
-    "webitel.audit.v1.ReadScorecardResponse": {
+    "webitel.audit.v1.Plan": {
       "type": "object",
       "properties": {
+        "allow_other_scorecard": {
+          "description": "The evaluator may rate with another scorecard that supports the interaction type.",
+          "type": "boolean"
+        },
+        "completed_count": {
+          "description": "Output only. Completed evaluations of the plan; the plan cannot be deleted when it is above 0.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "conditions": {
+          "description": "Required. At least one. An interaction matches when it matches every condition.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Condition"
+          }
+        },
+        "created_at": {
+          "description": "Output only. Unix ms.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "created_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        },
+        "description": {
+          "type": "string"
+        },
+        "due_in_sec": {
+          "description": "Time to evaluate an assigned interaction, a whole number of hours in seconds; 0 means no due date.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "enabled": {
+          "description": "Create takes the value as sent; a new plan is disabled unless the client sets it. Later only SetPlanEnabled\nchanges it.",
+          "type": "boolean"
+        },
+        "enabled_at": {
+          "description": "Output only. Unix ms of the last switch to enabled; 0 while the plan has never been enabled.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "evaluators": {
+          "description": "Required. At least one user or team.",
+          "$ref": "#/definitions/webitel.audit.v1.Evaluators"
+        },
+        "id": {
+          "description": "Output only.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "name": {
+          "description": "Required. 3 to 256 characters, unique in the domain.",
+          "type": "string"
+        },
+        "overdue_count": {
+          "description": "Output only. Pending evaluations past their due date; one without a due date is never overdue.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "pending_count": {
+          "description": "Output only. Evaluations of the plan that wait for the evaluator, overdue ones included.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "priority": {
+          "description": "0 or more; the plan with the highest priority wins when several plans match an interaction.",
+          "type": "integer",
+          "format": "int32"
+        },
         "scorecard": {
-          "$ref": "#/definitions/webitel.audit.v1.Scorecard"
+          "description": "Required. On input only id is read. The scorecard must support every type of the plan.",
+          "$ref": "#/definitions/general.Lookup"
+        },
+        "skipped_count": {
+          "description": "Output only. Evaluations of the plan skipped by the evaluator.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "transcribe": {
+          "description": "Start the call transcription when the plan creates an evaluation; ignored for other interaction types.",
+          "type": "boolean"
+        },
+        "types": {
+          "description": "Required. At least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/webitel.audit.v1.InteractionType"
+          }
+        },
+        "updated_at": {
+          "description": "Output only. Unix ms.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "updated_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        },
+        "volume_percent": {
+          "description": "Required. Percent of the matching interactions to evaluate, 1 to 100; 100 is all of them.",
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "webitel.audit.v1.PlanService.SetPlanEnabledBody": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Required, false included. Enabling needs an enabled scorecard that supports every type of the plan and at least one\nevaluator that is not deleted.",
+          "type": "boolean"
+        },
+        "remove_pending": {
+          "description": "Delete the pending evaluations of the plan; their interactions become not evaluated again. Accepted only with\nenabled = false. By default they stay in the queues of their evaluators.",
+          "type": "boolean"
+        }
+      }
+    },
+    "webitel.audit.v1.Rating": {
+      "type": "object",
+      "properties": {
+        "answers": {
+          "description": "One answer per criterion; a criterion without an answer is not answered, an error only for a required one.\nList returns it only when listed in fields.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Answer"
+          }
+        },
+        "comment": {
+          "type": "string"
+        },
+        "created_at": {
+          "description": "Output only. Unix ms.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "created_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        },
+        "critical_count": {
+          "description": "Output only. Number of \"yes\" answers to critical criteria.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "id": {
+          "description": "Output only.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "interaction_id": {
+          "description": "Required. Immutable. Id of the rated interaction.",
+          "type": "string"
+        },
+        "items": {
+          "description": "Output only. Scorecard items the rating was made with (its snapshot); List returns it only when listed in fields.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Item"
+          },
+          "readOnly": true
+        },
+        "rated_user": {
+          "description": "Output only. Agent who handled the rated call or chat.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        },
+        "score_optional": {
+          "description": "Output only. The same for the optional criteria.",
+          "type": "number",
+          "format": "float",
+          "readOnly": true
+        },
+        "score_optional_unit": {
+          "description": "Output only.",
+          "$ref": "#/definitions/webitel.audit.v1.ScoreUnit",
+          "readOnly": true
+        },
+        "score_required": {
+          "description": "Output only. Score of the answered required criteria, in score_required_unit; not below 0 in percent;\n0 percent after a critical violation. Unset when the scorecard has no such criteria.",
+          "type": "number",
+          "format": "float",
+          "readOnly": true
+        },
+        "score_required_unit": {
+          "description": "Output only.",
+          "$ref": "#/definitions/webitel.audit.v1.ScoreUnit",
+          "readOnly": true
+        },
+        "scorecard": {
+          "description": "Required. Immutable. Scorecard the rating is made with; on input only id is read.",
+          "$ref": "#/definitions/general.Lookup"
+        },
+        "select_yes_count": {
+          "description": "Output only. Number of \"yes\" answers.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "updated_at": {
+          "description": "Output only. Unix ms.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "updated_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
         }
       }
     },
@@ -69379,6 +70582,16 @@
           "format": "int32"
         }
       }
+    },
+    "webitel.audit.v1.ScoreUnit": {
+      "description": " - SCORE_UNIT_PERCENT: Percent of the maximum.\n - SCORE_UNIT_POINTS: Weighted sum of the scores: the maximum is 0 or below.",
+      "type": "string",
+      "default": "SCORE_UNIT_UNSPECIFIED",
+      "enum": [
+        "SCORE_UNIT_UNSPECIFIED",
+        "SCORE_UNIT_PERCENT",
+        "SCORE_UNIT_POINTS"
+      ]
     },
     "webitel.audit.v1.Scorecard": {
       "type": "object",
@@ -69451,18 +70664,27 @@
         }
       }
     },
-    "webitel.audit.v1.SearchScorecardsResponse": {
+    "webitel.audit.v1.SetPlanEnabledResponse": {
       "type": "object",
       "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/webitel.audit.v1.Scorecard"
-          }
-        },
-        "next": {
-          "type": "boolean"
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
+    },
+    "webitel.audit.v1.UpdatePlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
+    },
+    "webitel.audit.v1.UpdateRatingResponse": {
+      "type": "object",
+      "properties": {
+        "rating": {
+          "$ref": "#/definitions/webitel.audit.v1.Rating"
         }
       }
     },
@@ -69475,7 +70697,6 @@
       }
     },
     "webitel.audit.v1.Yes": {
-      "description": "A Yes criterion is never required and has no weight.",
       "type": "object",
       "properties": {
         "comment_required": {
@@ -70347,6 +71568,11 @@
         "description": {
           "type": "string",
           "title": "Description of the close reason group"
+        },
+        "empty": {
+          "description": "Output only. True if the group has no close reasons.",
+          "type": "boolean",
+          "readOnly": true
         },
         "id": {
           "type": "string",
@@ -72009,6 +73235,11 @@
         "description": {
           "type": "string",
           "title": "Description of the close reason"
+        },
+        "empty": {
+          "description": "Output only. True if the status has no conditions.",
+          "type": "boolean",
+          "readOnly": true
         },
         "id": {
           "type": "string",
@@ -76241,6 +77472,15 @@
           "description": "Unique thread identifier.",
           "type": "string"
         },
+        "joined_at": {
+          "description": "The caller's join time of the thread (Unix time, milliseconds): when the\ncaller's current membership started. 0 when the caller is not a member\n(e.g. a search by a caller with the \"im_read_all\" permission).\nSearch sorts by it with \"joined_at\" / \"-joined_at\".",
+          "type": "string",
+          "format": "int64"
+        },
+        "last_content_msg": {
+          "description": "Last content message of the thread: the last message that is not a system\none. last_msg semantics are unchanged (it may be a system message).\nUnset when the thread has no content messages.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage"
+        },
         "last_msg": {
           "description": "Last message of the linked thread.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage"
@@ -76669,6 +77909,15 @@
           "type": "string"
         }
       }
+    },
+    "webitel.im.api.gateway.v1.ThreadSearchQueryScope": {
+      "description": "ThreadSearchQueryScope selects which thread members the free-text query q is matched against.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+      "type": "string",
+      "default": "THREAD_SEARCH_QUERY_SCOPE_ALL",
+      "enum": [
+        "THREAD_SEARCH_QUERY_SCOPE_ALL",
+        "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+      ]
     },
     "webitel.im.api.gateway.v1.ThreadSettings": {
       "description": "ThreadDirectSettings defines settings\nspecific to direct (one-to-one) threads.",
@@ -77114,7 +78363,7 @@
       "type": "object",
       "properties": {
         "auth_id": {
-          "description": "SIP authorization username ; device (session) identifier [X-Webitel-Device].",
+          "description": "SIP authorization username of the device (session) ; random, NOT the [X-Webitel-Device] ;\nrotated together with the [secret] ; always use the one issued.",
           "type": "string"
         },
         "display_name": {
@@ -82447,8 +83696,8 @@
             "$ref": "#/definitions/wfmAgentScheduleShiftPause"
           }
         },
-        "planner_run_id": {
-          "description": "Set by the server for a planner's shift: the planning run that wrote it.",
+        "planning_job_id": {
+          "description": "Set by the server for a planner's shift: the planning job that wrote it.",
           "type": "string",
           "format": "int64"
         },
@@ -82582,6 +83831,14 @@
         "start": {
           "type": "integer",
           "format": "int32"
+        }
+      }
+    },
+    "wfmCancelWorkingSchedulePlanningResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
         }
       }
     },
@@ -83034,6 +84291,14 @@
         }
       }
     },
+    "wfmPlanWorkingScheduleResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
+        }
+      }
+    },
     "wfmPlannedDay": {
       "type": "object",
       "properties": {
@@ -83061,6 +84326,45 @@
           "format": "int64"
         }
       }
+    },
+    "wfmPlanningJob": {
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "created_by": {
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "error_id": {
+          "description": "Of a failed job: service.job.timeout, service.planning.forecast_procedure,\nservice.planning.forecast_format or service.job.failed.",
+          "type": "string"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "int64"
+        },
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "state": {
+          "$ref": "#/definitions/wfmPlanningJobState"
+        }
+      }
+    },
+    "wfmPlanningJobState": {
+      "type": "string",
+      "default": "PLANNING_JOB_STATE_UNSPECIFIED",
+      "enum": [
+        "PLANNING_JOB_STATE_UNSPECIFIED",
+        "PLANNING_JOB_STATE_QUEUED",
+        "PLANNING_JOB_STATE_RUNNING",
+        "PLANNING_JOB_STATE_DONE",
+        "PLANNING_JOB_STATE_FAILED",
+        "PLANNING_JOB_STATE_CANCELED"
+      ]
     },
     "wfmReadAgentAbsenceResponse": {
       "type": "object",
@@ -83363,7 +84667,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/wfmShiftTemplateRange"
+            "$ref": "#/definitions/wfmShiftTemplateTime"
           }
         }
       }
@@ -83387,21 +84691,8 @@
         }
       }
     },
-    "wfmShiftTemplateRange": {
-      "description": "ShiftTemplateRange is one shift of a day, in minutes from midnight. An end before the\nstart crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on.",
-      "type": "object",
-      "properties": {
-        "end": {
-          "type": "integer",
-          "format": "int32"
-        },
-        "start": {
-          "type": "integer",
-          "format": "int32"
-        }
-      }
-    },
     "wfmShiftTemplateTime": {
+      "description": "ShiftTemplateTime is one shift of a day, in minutes from midnight. An end before the\nstart crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on.",
       "type": "object",
       "properties": {
         "end": {
@@ -83517,7 +84808,7 @@
     "wfmViolation": {
       "description": "A WFM error has the body {\"id\", \"code\", \"status\", \"detail\"}. Errors are told apart by id, not\nby HTTP status: 400 is both a validation error and a business refusal, 409 both a version\nconflict and a duplicate. detail is a fallback text for people; a refusal with violations\nputs JSON there instead: {\"text\": \"...\", \"violations\": [Violation, ...]}, with the field names\nof this API.\n\nCommon to every WFM method: interceptor.validate (400) - an invalid request;\ninterceptor.auth.license and interceptor.auth.permission (403) - no WFM license or no right on\nthe object class; service.agent.access (403) - no access to the agent, never 404;\ndbsql.query.no_rows (404) - the record is gone; storage.working_schedule.archived (400) - a\nwrite to an archived schedule, which is read-only. After a version conflict (409) the record\nhas to be read again.",
       "type": "object",
-      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date",
+      "title": "Violation is one broken rule: which agent, on which date, why, and which other schedule\nor shift is in the way. A refusal lists the rules it broke; reasons are told apart by id:\n  storage.shift.agent_not_in_schedule - the agent is not in the schedule\n  storage.shift.agent_deactivated - the agent's user is deactivated\n  storage.shift.outside_schedule - the date is outside the schedule's period\n  storage.shift.absence - the agent has an absence on the date\n  storage.shift.locked_date - the agent has shifts in another active schedule on the date\n  storage.shift.overlap - the shift overlaps another shift of the agent, a night one included\n  storage.absence.shift - the agent has a shift on the date in a draft, pending or active\n    schedule, which the absence deletes once confirmed\n  storage.working_schedule.team_active - the team already has an active schedule on\n    overlapping dates; no agent or date\n  storage.working_schedule.no_working_conditions - the agent has no working conditions; no date",
       "properties": {
         "agent": {
           "description": "Absent when the rule is about the schedule as a whole.",
@@ -83652,7 +84943,7 @@
           "format": "int64"
         },
         "etag": {
-          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
+          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since.",
           "type": "string"
         },
         "extra_skills": {
@@ -83663,9 +84954,15 @@
             "$ref": "#/definitions/wfmLookupEntity"
           }
         },
+        "has_shifts": {
+          "type": "boolean"
+        },
         "id": {
           "type": "string",
           "format": "int64"
+        },
+        "last_planning": {
+          "$ref": "#/definitions/wfmPlanningJob"
         },
         "name": {
           "type": "string"
@@ -83869,6 +85166,14 @@
     {
       "description": "ScorecardService manages audit scorecards (audit forms).",
       "name": "ScorecardService"
+    },
+    {
+      "description": "PlanService manages audit plans: rules that pick finished interactions and assign their evaluation to evaluators.",
+      "name": "PlanService"
+    },
+    {
+      "description": "RatingService manages ratings (evaluations) of calls and chats made with a scorecard.",
+      "name": "RatingService"
     },
     {
       "description": "Priorities service definition with RPC methods for managing priorities",
@@ -84135,6 +85440,10 @@
     {
       "description": "Updates serves catch-up across all of the caller's threads.",
       "name": "webitel.im.service.thread.v1.Updates"
+    },
+    {
+      "description": "VoIP Identity service",
+      "name": "webitel.im.service.voip.v1.Identity"
     },
     {
       "description": "Retrieval serves read-only search and lookup over the knowledge base for\nagents (search/resolve/suggest) and bots (semantic_search/menu).\nAll endpoints return an empty list with HTTP 200 on no match, never an error.",
