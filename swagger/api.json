@@ -45548,6 +45548,297 @@
         }
       }
     },
+    "/v1/audit/plans": {
+      "get": {
+        "tags": [
+          "PlanService"
+        ],
+        "operationId": "ListPlans",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page number, starting from 1. Empty returns the first page.",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page size, up to 1000. Empty returns 10 items.",
+            "name": "size",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Case-insensitive match of the whole plan name; \"*\" matches any characters.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "type": "string",
+            "description": "Comma-separated: id, name, description, priority, enabled, scorecard (by name), created_at, updated_at; \"-\" prefix\nfor descending.\nEmpty sorts by -created_at.",
+            "name": "sort",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Empty returns every field except conditions. Otherwise scalar fields and scorecard always come back, evaluators\nand conditions only when listed.",
+            "name": "fields",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "description": "Each id list takes at most 100 values; to match more, send several requests.",
+            "name": "ids",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "enum": [
+                "INTERACTION_TYPE_UNSPECIFIED",
+                "INTERACTION_TYPE_CALL",
+                "INTERACTION_TYPE_CHAT",
+                "INTERACTION_TYPE_EMAIL"
+              ],
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Plans with at least one of these types.",
+            "name": "types",
+            "in": "query"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi",
+            "name": "scorecard_ids",
+            "in": "query"
+          },
+          {
+            "type": "boolean",
+            "name": "enabled",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.ListPlansResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "PlanService"
+        ],
+        "operationId": "CreatePlan",
+        "parameters": [
+          {
+            "name": "plan",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Plan"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.CreatePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/plans/{id}": {
+      "get": {
+        "tags": [
+          "PlanService"
+        ],
+        "operationId": "GetPlan",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Fields to return. Empty returns every field. Otherwise scalar fields and scorecard always come back, evaluators\nand conditions only when listed.",
+            "name": "fields",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.GetPlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "PlanService"
+        ],
+        "summary": "DeletePlan deletes the plan and its pending evaluations permanently. A plan with completed evaluations cannot be\ndeleted, only disabled.",
+        "operationId": "DeletePlan",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.DeletePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "PlanService"
+        ],
+        "summary": "UpdatePlan changes the fields listed in x_json_mask. It never enables or disables the plan, see SetPlanEnabled.",
+        "operationId": "UpdatePlan",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "plan",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.Plan"
+            }
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi",
+            "description": "Fields of the plan to change: name, description, types, priority, conditions, evaluators, volume_percent,\ndue_in_sec, scorecard, allow_other_scorecard, transcribe; \"*\" is all of them. Required: an empty mask is rejected,\nand so is a mask with enabled.\nA listed field is replaced as sent, evaluators with its users and teams together: an empty value clears an optional\nfield and is rejected for a required one.",
+            "name": "x_json_mask",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.UpdatePlanResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/plans/{id}/enabled": {
+      "patch": {
+        "tags": [
+          "PlanService"
+        ],
+        "summary": "SetPlanEnabled enables or disables the plan; it is the only way to switch an existing plan.",
+        "operationId": "SetPlanEnabled",
+        "parameters": [
+          {
+            "type": "string",
+            "format": "int64",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.PlanService.SetPlanEnabledBody"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.audit.v1.SetPlanEnabledResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
     "/v1/audit/ratings": {
       "get": {
         "tags": [
@@ -69776,6 +70067,26 @@
         }
       }
     },
+    "webitel.audit.v1.Condition": {
+      "description": "Condition is one interaction filter of a plan.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "value": {
+          "description": "Any JSON value, up to 2 KiB; its shape depends on the column."
+        }
+      }
+    },
+    "webitel.audit.v1.CreatePlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
+    },
     "webitel.audit.v1.CreateRatingResponse": {
       "type": "object",
       "properties": {
@@ -69819,11 +70130,44 @@
         }
       }
     },
+    "webitel.audit.v1.DeletePlanResponse": {
+      "type": "object"
+    },
     "webitel.audit.v1.DeleteRatingResponse": {
       "type": "object"
     },
     "webitel.audit.v1.DeleteScorecardResponse": {
       "type": "object"
+    },
+    "webitel.audit.v1.Evaluators": {
+      "description": "Evaluators is the pool of a plan; a team stands for its members who may create ratings.",
+      "type": "object",
+      "properties": {
+        "teams": {
+          "description": "On input only id is read.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/general.Lookup"
+          }
+        },
+        "users": {
+          "description": "On input only id is read.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/general.Lookup"
+          }
+        }
+      }
+    },
+    "webitel.audit.v1.GetPlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
     },
     "webitel.audit.v1.GetRatingResponse": {
       "type": "object",
@@ -69883,6 +70227,21 @@
         }
       }
     },
+    "webitel.audit.v1.ListPlansResponse": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Plan"
+          }
+        },
+        "next": {
+          "type": "boolean"
+        }
+      }
+    },
     "webitel.audit.v1.ListRatingsResponse": {
       "type": "object",
       "properties": {
@@ -69931,6 +70290,139 @@
           "description": "-15 to 15.",
           "type": "number",
           "format": "float"
+        }
+      }
+    },
+    "webitel.audit.v1.Plan": {
+      "type": "object",
+      "properties": {
+        "allow_other_scorecard": {
+          "description": "The evaluator may rate with another scorecard that supports the interaction type.",
+          "type": "boolean"
+        },
+        "completed_count": {
+          "description": "Output only. Completed evaluations of the plan; the plan cannot be deleted when it is above 0.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "conditions": {
+          "description": "Required. At least one. An interaction matches when it matches every condition.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/webitel.audit.v1.Condition"
+          }
+        },
+        "created_at": {
+          "description": "Output only. Unix ms.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "created_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        },
+        "description": {
+          "type": "string"
+        },
+        "due_in_sec": {
+          "description": "Time to evaluate an assigned interaction, a whole number of hours in seconds; 0 means no due date.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "enabled": {
+          "description": "Create takes the value as sent; a new plan is disabled unless the client sets it. Later only SetPlanEnabled\nchanges it.",
+          "type": "boolean"
+        },
+        "enabled_at": {
+          "description": "Output only. Unix ms of the last switch to enabled; 0 while the plan has never been enabled.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "evaluators": {
+          "description": "Required. At least one user or team.",
+          "$ref": "#/definitions/webitel.audit.v1.Evaluators"
+        },
+        "id": {
+          "description": "Output only.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "name": {
+          "description": "Required. 3 to 256 characters, unique in the domain.",
+          "type": "string"
+        },
+        "overdue_count": {
+          "description": "Output only. Pending evaluations past their due date; one without a due date is never overdue.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "pending_count": {
+          "description": "Output only. Evaluations of the plan that wait for the evaluator, overdue ones included.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "priority": {
+          "description": "0 or more; the plan with the highest priority wins when several plans match an interaction.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "scorecard": {
+          "description": "Required. On input only id is read. The scorecard must support every type of the plan.",
+          "$ref": "#/definitions/general.Lookup"
+        },
+        "skipped_count": {
+          "description": "Output only. Evaluations of the plan skipped by the evaluator.",
+          "type": "integer",
+          "format": "int32",
+          "readOnly": true
+        },
+        "transcribe": {
+          "description": "Start the call transcription when the plan creates an evaluation; ignored for other interaction types.",
+          "type": "boolean"
+        },
+        "types": {
+          "description": "Required. At least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/webitel.audit.v1.InteractionType"
+          }
+        },
+        "updated_at": {
+          "description": "Output only. Unix ms.",
+          "type": "string",
+          "format": "int64",
+          "readOnly": true
+        },
+        "updated_by": {
+          "description": "Output only.",
+          "$ref": "#/definitions/general.Lookup",
+          "readOnly": true
+        },
+        "volume_percent": {
+          "description": "Required. Percent of the matching interactions to evaluate, 1 to 100; 100 is all of them.",
+          "type": "integer",
+          "format": "int32"
+        }
+      }
+    },
+    "webitel.audit.v1.PlanService.SetPlanEnabledBody": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Required, false included. Enabling needs an enabled scorecard that supports every type of the plan and at least one\nevaluator that is not deleted.",
+          "type": "boolean"
+        },
+        "remove_pending": {
+          "description": "Delete the pending evaluations of the plan; their interactions become not evaluated again. Accepted only with\nenabled = false. By default they stay in the queues of their evaluators.",
+          "type": "boolean"
         }
       }
     },
@@ -70149,6 +70641,22 @@
           "description": "Output only.",
           "$ref": "#/definitions/general.Lookup",
           "readOnly": true
+        }
+      }
+    },
+    "webitel.audit.v1.SetPlanEnabledResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
+        }
+      }
+    },
+    "webitel.audit.v1.UpdatePlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/webitel.audit.v1.Plan"
         }
       }
     },
@@ -84638,6 +85146,10 @@
     {
       "description": "ScorecardService manages audit scorecards (audit forms).",
       "name": "ScorecardService"
+    },
+    {
+      "description": "PlanService manages audit plans: rules that pick finished interactions and assign their evaluation to evaluators.",
+      "name": "PlanService"
     },
     {
       "description": "RatingService manages ratings (evaluations) of calls and chats made with a scorecard.",
