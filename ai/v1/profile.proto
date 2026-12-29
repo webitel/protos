@@ -86,7 +86,7 @@ service ProfileService {
   }
 
   // EnableProfile sets state to PROFILE_STATE_ACTIVE.
-  // Disallowed transitions return FAILED_PRECONDITION.
+  // An archived profile cannot be enabled again; the request fails with FAILED_PRECONDITION.
   rpc EnableProfile(EnableProfileRequest) returns (EnableProfileResponse) {
     option (google.api.http) = {
       post: "/v1/ai/profiles/{id}/enable",
@@ -119,11 +119,11 @@ message Profile {
   string id = 1;
   // Output only. Owning domain id.
   int64 domain_id = 2;
-  // Immutable. Bound connection.
+  // Required. Immutable. Bound connection.
   general.UUIDLookup connection = 3;
   // Required. Human-readable name unique within the domain.
   string name = 4 [(buf.validate.field).string.max_len = 255];
-  // Immutable. Capability class of the profile.
+  // Required. Immutable. Capability class of the profile.
   CapabilityType type = 5 [(buf.validate.field).enum.defined_only = true];
   // Required. Catalog model this profile uses.
   general.UUIDLookup model = 6;
@@ -190,6 +190,7 @@ message ListProfilesResponse {
 
 // GetProfileRequest selects a profile by id.
 message GetProfileRequest {
+  // Required. Profile id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
   // Fields to return. Empty returns the default set for detail views.
   repeated string fields = 2;
@@ -229,6 +230,7 @@ message CreateProfileRequest {
     // CEL enums are ints; 4 = CAPABILITY_TYPE_EMBEDDING.
     expression: "this.profile.type != 4 || this.profile.embedding_dimensions > 0"
   };
+  // Required. Profile to create.
   Profile profile = 1 [(buf.validate.field).required = true];
 }
 
@@ -239,11 +241,12 @@ message CreateProfileResponse {
 
 // UpdateProfileRequest wraps the profile id and updated fields.
 message UpdateProfileRequest {
+  // Required. Profile id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
+  // Required. Profile with the new field values.
   Profile profile = 2 [(buf.validate.field).required = true];
-  // Temporary. Names of the fields present in the JSON body, filled by the gateway.
-  // To be replaced by google.protobuf.FieldMask update_mask (WAIP-134) once it is supported.
-  repeated string x_json_mask = 3;
+  // Fields of the profile to change, filled by the API gateway from the PATCH body.
+  repeated string x_json_mask = 3 [(buf.validate.field).repeated.min_items = 1];
 }
 
 // UpdateProfileResponse wraps the updated profile.
@@ -253,6 +256,7 @@ message UpdateProfileResponse {
 
 // EnableProfileRequest enables a profile.
 message EnableProfileRequest {
+  // Required. Profile id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 
@@ -263,6 +267,7 @@ message EnableProfileResponse {
 
 // DisableProfileRequest disables a profile.
 message DisableProfileRequest {
+  // Required. Profile id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 
@@ -273,6 +278,7 @@ message DisableProfileResponse {
 
 // ArchiveProfileRequest soft-deletes a profile.
 message ArchiveProfileRequest {
+  // Required. Profile id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 

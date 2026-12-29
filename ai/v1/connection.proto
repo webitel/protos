@@ -147,11 +147,11 @@ message Connection {
   int64 domain_id = 2;
   // Required. Human-readable name unique within the domain.
   string name = 3 [(buf.validate.field).string.max_len = 255];
-  // Immutable. Provider name (openai, gemini, anthropic, …).
+  // Required. Immutable. Provider name (openai, gemini, anthropic, …).
   string provider = 4 [(buf.validate.field).string.max_len = 64];
-  // Immutable. Vendor API surface.
+  // Required. Immutable. Vendor API surface.
   Tier tier = 5 [(buf.validate.field).enum.defined_only = true];
-  // Immutable. Credential ownership mode.
+  // Required. Immutable. Credential ownership mode.
   // Current version: create accepts CONNECTION_MODE_BYOK only; RESOLD and BYOM are reserved for later versions.
   ConnectionMode mode = 6 [(buf.validate.field).enum.defined_only = true];
   // Network endpoint (Azure / custom); empty when unused. Must be http(s) when set.
@@ -174,7 +174,7 @@ message Connection {
   ];
   // Output only. Whether the connection accepts new use; changed via Enable/Disable.
   bool enabled = 10;
-  // Credential payload. Unset oneof means no vendor secret (reserved for future BYOM-none).
+  // Required on create. Credential payload. Unset oneof means no vendor secret (reserved for future BYOM-none).
   // Secrets are input-only; responses expose only non-secret fields and *_set flags.
   oneof credentials {
     ApiKey api_key = 11;
@@ -223,6 +223,7 @@ message ListConnectionsResponse {
 
 // GetConnectionRequest selects a connection by id.
 message GetConnectionRequest {
+  // Required. Connection id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
   // Fields to return. Empty returns id, name, provider, tier, mode, enabled, base_url, region.
   repeated string fields = 2;
@@ -276,6 +277,7 @@ message CreateConnectionRequest {
     message: "azure_ad requires tenant_id, client_id and client_secret"
     expression: "!has(this.connection.azure_ad) || (this.connection.azure_ad.tenant_id != '' && this.connection.azure_ad.client_id != '' && this.connection.azure_ad.client_secret != '')"
   };
+  // Required. Connection to create.
   Connection connection = 1 [(buf.validate.field).required = true];
 }
 
@@ -286,11 +288,12 @@ message CreateConnectionResponse {
 
 // UpdateConnectionRequest wraps the connection id and updated fields.
 message UpdateConnectionRequest {
+  // Required. Connection id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
+  // Required. Connection with the new field values.
   Connection connection = 2 [(buf.validate.field).required = true];
-  // Temporary. Names of the fields present in the JSON body, filled by the gateway.
-  // To be replaced by google.protobuf.FieldMask update_mask (WAIP-134) once it is supported.
-  repeated string x_json_mask = 3;
+  // Fields of the connection to change, filled by the API gateway from the PATCH body.
+  repeated string x_json_mask = 3 [(buf.validate.field).repeated.min_items = 1];
 }
 
 // UpdateConnectionResponse wraps the updated connection.
@@ -300,6 +303,7 @@ message UpdateConnectionResponse {
 
 // EnableConnectionRequest enables a connection.
 message EnableConnectionRequest {
+  // Required. Connection id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 
@@ -310,6 +314,7 @@ message EnableConnectionResponse {
 
 // DisableConnectionRequest disables a connection.
 message DisableConnectionRequest {
+  // Required. Connection id (UUID).
   string id = 1 [(buf.validate.field).string.uuid = true];
 }
 
