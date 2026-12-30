@@ -387,6 +387,7 @@ message ThreadSearchRequest {
   // its members, and the values of the thread variables — so a chat can be
   // found by who is in it or by data collected with it (phone number, tax id,
   // any custom variable).
+  // Leading and trailing spaces are ignored.
   string q = 5 [(buf.validate.field).string = {
     min_len: 0
     max_len: 256
@@ -398,13 +399,14 @@ message ThreadSearchRequest {
 
   // Sorting field.
   // Optional "+" or "-" prefix indicates ascending or descending order.
+  // A leading space is read as "+": an unencoded "+" in a query string decodes to a space.
   // Example: "-created_at", "subject"
   // Supported keys include "created_at", "updated_at", "subject", "name"
   // (the other participant's display name as seen by the caller; bots sort
   // last), "joined_at" (the caller's join time; threads without it sort last),
   // "channel_name" and "queue_name".
   string sort = 7 [
-    (buf.validate.field).string.pattern = "^[+-]?[a-z_]+$",
+    (buf.validate.field).string.pattern = "^[+ -]?[a-z_]+$",
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
 
@@ -575,6 +577,7 @@ message SearchLeftRequest {
 
   // Sorting field.
   // Optional "+" or "-" prefix indicates ascending or descending order.
+  // A leading space is read as "+": an unencoded "+" in a query string decodes to a space.
   // Example: "-created_at", "subject"
   // Each item is one membership period of the caller: "created_at" is when the caller
   // joined (Started at), "updated_at" is when they left (Ended at), "subject" is the
@@ -584,7 +587,7 @@ message SearchLeftRequest {
   // "duration" (updated_at - created_at of the period).
   // Default: "-updated_at".
   string sort = 3 [
-    (buf.validate.field).string.pattern = "^[+-]?[a-z_]+$",
+    (buf.validate.field).string.pattern = "^[+ -]?[a-z_]+$",
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
 
@@ -609,6 +612,7 @@ message SearchLeftRequest {
 
   // Case-insensitive substring match against the chat name as the caller saw it
   // (Thread.subject in the response). See q_scope to search by participants.
+  // Leading and trailing spaces are ignored.
   string q = 7 [(buf.validate.field).string = {
     min_len: 0
     max_len: 256
