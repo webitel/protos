@@ -203,6 +203,10 @@
     {
       "name": "webitel.im.service.voip.v1.Identity",
       "description": "VoIP Identity service"
+    },
+    {
+      "name": "webitel.im.service.voip.v1.Location",
+      "description": "VoIP Location service ; wakes up the IM end-User device(s) to (re-)REGISTER\nthe SIP location, so the incoming call can be routed (forked) to."
     }
   ],
   "consumes": [
@@ -2977,6 +2981,13 @@
             "format": "byte"
           },
           {
+            "name": "voip.web_proxy_token",
+            "description": "Token issued by the web push proxy set in application.push_service.web.proxy.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
             "name": "voip.secret",
             "description": "For FCM and APNS VoIP, optional encryption key used to encrypt push notifications",
             "in": "query",
@@ -3056,6 +3067,13 @@
             "format": "byte"
           },
           {
+            "name": "voip.web_proxy_token",
+            "description": "Token issued by the web push proxy set in application.push_service.web.proxy.",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
             "name": "voip.secret",
             "description": "For FCM and APNS VoIP, optional encryption key used to encrypt push notifications",
             "in": "query",
@@ -3064,6 +3082,29 @@
             "format": "byte"
           }
         ],
+        "tags": [
+          "webitel.im.api.gateway.v1.Account"
+        ]
+      }
+    },
+    "/im/v1/auth/devices/web/key": {
+      "get": {
+        "summary": "Public VAPID key of the caller's application for direct web push.",
+        "operationId": "Account_GetWebPushKey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.GetWebPushKeyResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        },
         "tags": [
           "webitel.im.api.gateway.v1.Account"
         ]
@@ -4494,7 +4535,7 @@
           },
           {
             "name": "sort",
-            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nEach item is one membership period of the caller: \"created_at\" is when the caller\njoined (Started at), \"updated_at\" is when they left (Ended at), \"subject\" is the\nchat name as the caller saw it.\nSort-only keys: \"channel_name\", \"queue_name\" (threads without a value sort last),\n\"duration\" (updated_at - created_at of the period).\nDefault: \"-updated_at\".",
+            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nEach item is one membership period of the caller: \"created_at\" is when the caller\njoined (Started at), \"updated_at\" is when they left (Ended at), \"subject\" is the\nchat name as the caller saw it.\nSort-only keys: \"name\" (display name of the other participant, as in Search),\n\"channel_name\", \"queue_name\" (threads without a value sort last),\n\"duration\" (updated_at - created_at of the period).\nDefault: \"-updated_at\".",
             "in": "query",
             "required": false,
             "type": "string"
@@ -4528,10 +4569,22 @@
           },
           {
             "name": "q",
-            "description": "Case-insensitive substring match against the chat name as the caller saw it\n(Thread.subject in the response).",
+            "description": "Case-insensitive substring match against the chat name as the caller saw it\n(Thread.subject in the response). See q_scope to search by participants.",
             "in": "query",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "q_scope",
+            "description": "Scope of the free-text query q. Default ALL matches the chat name only.\nCOUNTERPARTS matches q only against the display names of the other participants\nwhose membership overlapped the caller's period. Ignored when q is empty.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "THREAD_SEARCH_QUERY_SCOPE_ALL",
+              "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+            ],
+            "default": "THREAD_SEARCH_QUERY_SCOPE_ALL"
           }
         ],
         "tags": [
@@ -6144,11 +6197,11 @@
       "properties": {
         "@type": {
           "type": "string",
-          "description": "Identifies the type of the serialized Protobuf message with a URI reference\nconsisting of a prefix ending in a slash and the fully-qualified type name.\n\nExample: type.googleapis.com/google.protobuf.StringValue\n\nThis string must contain at least one `/` character, and the content after\nthe last `/` must be the fully-qualified name of the type in canonical\nform, without a leading dot. Do not write a scheme on these URI references\nso that clients do not attempt to contact them.\n\nThe prefix is arbitrary and Protobuf implementations are expected to\nsimply strip off everything up to and including the last `/` to identify\nthe type. `type.googleapis.com/` is a common default prefix that some\nlegacy implementations require. This prefix does not indicate the origin of\nthe type, and URIs containing it are not expected to respond to any\nrequests.\n\nAll type URL strings must be legal URI references with the additional\nrestriction (for the text format) that the content of the reference\nmust consist only of alphanumeric characters, percent-encoded escapes, and\ncharacters in the following set (not including the outer backticks):\n`/-.~_!$\u0026()*+,;=`. Despite our allowing percent encodings, implementations\nshould not unescape them to prevent confusion with existing parsers. For\nexample, `type.googleapis.com%2FFoo` should be rejected.\n\nIn the original design of `Any`, the possibility of launching a type\nresolution service at these type URLs was considered but Protobuf never\nimplemented one and considers contacting these URLs to be problematic and\na potential security issue. Do not attempt to contact type URLs."
+          "description": "A URL/resource name that uniquely identifies the type of the serialized\nprotocol buffer message. This string must contain at least\none \"/\" character. The last segment of the URL's path must represent\nthe fully qualified name of the type (as in\n`path/google.protobuf.Duration`). The name should be in a canonical form\n(e.g., leading \".\" is not accepted).\n\nIn practice, teams usually precompile into the binary all types that they\nexpect it to use in the context of Any. However, for URLs which use the\nscheme `http`, `https`, or no scheme, one can optionally set up a type\nserver that maps type URLs to message definitions as follows:\n\n* If no scheme is provided, `https` is assumed.\n* An HTTP GET on the URL must yield a [google.protobuf.Type][]\n  value in binary format, or produce an error.\n* Applications are allowed to cache lookup results based on the\n  URL, or have them precompiled into a binary to avoid any\n  lookup. Therefore, binary compatibility needs to be preserved\n  on changes to types. (Use versioned type names to manage\n  breaking changes.)\n\nNote: this functionality is not currently available in the official\nprotobuf release, and it is not used for type URLs beginning with\ntype.googleapis.com. As of May 2023, there are no widely used type server\nimplementations and no plans to implement one.\n\nSchemes other than `http`, `https` (or the empty scheme) might be\nused with implementation specific semantics."
         }
       },
       "additionalProperties": true,
-      "description": "`Any` contains an arbitrary serialized protocol buffer message along with a\nURL that describes the type of the serialized message.\n\nIn its binary encoding, an `Any` is an ordinary message; but in other wire\nforms like JSON, it has a special encoding. The format of the type URL is\ndescribed on the `type_url` field.\n\nProtobuf APIs provide utilities to interact with `Any` values:\n\n- A 'pack' operation accepts a message and constructs a generic `Any` wrapper\n  around it.\n- An 'unpack' operation reads the content of an `Any` message, either into an\n  existing message or a new one. Unpack operations must check the type of the\n  value they unpack against the declared `type_url`.\n- An 'is' operation decides whether an `Any` contains a message of the given\n  type, i.e. whether it can 'unpack' that type.\n\nThe JSON format representation of an `Any` follows one of these cases:\n\n- For types without special-cased JSON encodings, the JSON format\n  representation of the `Any` is the same as that of the message, with an\n  additional `@type` field which contains the type URL.\n- For types with special-cased JSON encodings (typically called 'well-known'\n  types, listed in https://protobuf.dev/programming-guides/json/#any), the\n  JSON format representation has a key `@type` which contains the type URL\n  and a key `value` which contains the JSON-serialized value.\n\nThe text format representation of an `Any` is like a message with one field\nwhose name is the type URL in brackets. For example, an `Any` containing a\n`foo.Bar` message may be written `[type.googleapis.com/foo.Bar] { a: 2 }`."
+      "description": "`Any` contains an arbitrary serialized protocol buffer message along with a\nURL that describes the type of the serialized message.\n\nProtobuf library provides support to pack/unpack Any values in the form\nof utility functions or additional generated methods of the Any type.\n\nExample 1: Pack and unpack a message in C++.\n\n    Foo foo = ...;\n    Any any;\n    any.PackFrom(foo);\n    ...\n    if (any.UnpackTo(\u0026foo)) {\n      ...\n    }\n\nExample 2: Pack and unpack a message in Java.\n\n    Foo foo = ...;\n    Any any = Any.pack(foo);\n    ...\n    if (any.is(Foo.class)) {\n      foo = any.unpack(Foo.class);\n    }\n    // or ...\n    if (any.isSameTypeAs(Foo.getDefaultInstance())) {\n      foo = any.unpack(Foo.getDefaultInstance());\n    }\n\n Example 3: Pack and unpack a message in Python.\n\n    foo = Foo(...)\n    any = Any()\n    any.Pack(foo)\n    ...\n    if any.Is(Foo.DESCRIPTOR):\n      any.Unpack(foo)\n      ...\n\n Example 4: Pack and unpack a message in Go\n\n     foo := \u0026pb.Foo{...}\n     any, err := anypb.New(foo)\n     if err != nil {\n       ...\n     }\n     ...\n     foo := \u0026pb.Foo{}\n     if err := any.UnmarshalTo(foo); err != nil {\n       ...\n     }\n\nThe pack methods provided by protobuf library will by default use\n'type.googleapis.com/full.type.name' as the type URL and the unpack\nmethods only use the fully qualified type name after the last '/'\nin the type URL, for example \"foo.bar.com/x/y.z\" will yield type\nname \"y.z\".\n\nJSON\n====\nThe JSON representation of an `Any` value uses the regular\nrepresentation of the deserialized, embedded message, with an\nadditional field `@type` which contains the type URL. Example:\n\n    package google.profile;\n    message Person {\n      string first_name = 1;\n      string last_name = 2;\n    }\n\n    {\n      \"@type\": \"type.googleapis.com/google.profile.Person\",\n      \"firstName\": \u003cstring\u003e,\n      \"lastName\": \u003cstring\u003e\n    }\n\nIf the embedded message type is well-known and has a custom JSON\nrepresentation, that representation will be embedded adding a field\n`value` which holds the custom JSON in addition to the `@type`\nfield. Example (for message [google.protobuf.Duration][]):\n\n    {\n      \"@type\": \"type.googleapis.com/google.protobuf.Duration\",\n      \"value\": \"1.212s\"\n    }"
     },
     "google.protobuf.NullValue": {
       "type": "string",
@@ -6156,7 +6209,7 @@
         "NULL_VALUE"
       ],
       "default": "NULL_VALUE",
-      "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a `Value` with a `null_value`\nset as a JSON `null` regardless of the integer value, and so will round trip\nto a `0` value.\n\n - NULL_VALUE: Null value."
+      "description": "`NullValue` is a singleton enumeration to represent the null value for the\n`Value` type union.\n\nThe JSON representation for `NullValue` is JSON `null`.\n\n - NULL_VALUE: Null value."
     },
     "google.rpc.Status": {
       "type": "object",
@@ -6490,6 +6543,10 @@
         "phone": {
           "type": "string",
           "description": "Phone number in E.164 format (e.g. +380671234567). Empty if unknown."
+        },
+        "capabilities": {
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.MessageCapabilities",
+          "description": "Message operations supported by the channel the contact reaches the thread\nthrough: the provider gate, or Webitel itself for contacts without a gate\n(portal, widget and mobile application clients, operators, bots).\nSet for the contacts of thread members only, since one contact may use\ndifferent channels in different threads. Unset when the channel cannot be\nresolved: treat every operation as unsupported."
         }
       },
       "description": "Contact represents an external messaging identity."
@@ -7067,6 +7124,15 @@
             "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadUpdates"
           },
           "description": "Only threads that changed."
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.GetWebPushKeyResponse": {
+      "type": "object",
+      "properties": {
+        "public_key": {
+          "type": "string",
+          "description": "base64url without padding, 65-byte uncompressed P-256 point."
         }
       }
     },
@@ -7841,6 +7907,24 @@
         }
       }
     },
+    "webitel.im.api.gateway.v1.MessageCapabilities": {
+      "type": "object",
+      "properties": {
+        "reply": {
+          "type": "boolean",
+          "description": "A reply is shown to the contact as a quote of the original message."
+        },
+        "edit": {
+          "type": "boolean",
+          "description": "An edit of a sent message is shown to the contact."
+        },
+        "delete": {
+          "type": "boolean",
+          "description": "A deletion of a sent message is applied on the contact's side."
+        }
+      },
+      "description": "MessageCapabilities declares which operations on messages the contact is\nguaranteed to see in the channel they write through."
+    },
     "webitel.im.api.gateway.v1.MessageContact": {
       "type": "object",
       "properties": {
@@ -7957,6 +8041,10 @@
         "web": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.WebPushSubscription",
           "title": "For web push: endpoint + keys (P-256 ECDH)"
+        },
+        "web_proxy_token": {
+          "type": "string",
+          "description": "Token issued by the web push proxy set in application.push_service.web.proxy."
         },
         "secret": {
           "type": "string",
@@ -8604,7 +8692,7 @@
         },
         "last_msg": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage",
-          "description": "Last message of the linked thread."
+          "description": "Last message of the linked thread.\nIn SearchLeft: the last message within the caller's membership period, where\na system message is returned only when the period has no other messages."
         },
         "settings": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadSettings",
@@ -8645,7 +8733,7 @@
         },
         "channel": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadChannel",
-          "description": "Channel the external participant reaches the thread through: a provider\ngate (WhatsApp, Facebook, Viber BM, custom) or a portal / widget\napplication. Unset when it cannot be resolved (e.g. an internal thread).\nSearch sorts by channel.name with the sort-only key \"channel_name\"\n(+channel_name / -channel_name); threads without a gate name sort last."
+          "description": "Channel the external participant reaches the thread through: a provider\ngate (WhatsApp, Facebook, Viber BM, custom) or a portal / widget\napplication. Unset when the thread has no known source (e.g. an internal thread).\nWhen its details cannot be read, only id is certain: type may be\nUNSPECIFIED and name / address empty.\nSearch sorts by channel.name with the sort-only key \"channel_name\"\n(+channel_name / -channel_name); threads without a gate name sort last."
         },
         "queue": {
           "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadQueue",
@@ -12304,9 +12392,21 @@
         "typing": {
           "type": "boolean",
           "description": "The channel can forward a native \"typing…\" indicator to the chat partner."
+        },
+        "reply": {
+          "type": "boolean",
+          "description": "A reply reaches the chat partner as a native quote of the original message."
+        },
+        "edit": {
+          "type": "boolean",
+          "description": "An edit of a sent message reaches the chat partner."
+        },
+        "delete": {
+          "type": "boolean",
+          "description": "A deletion of a sent message reaches the chat partner."
         }
       },
-      "description": "ProviderStatusCapabilities declares which delivery-status receipts the\nchannel emits. A channel without a capability leaves messages in the last\nreachable state; the UI uses these flags to avoid drawing unreachable\nstatus marks."
+      "description": "ProviderStatusCapabilities declares which delivery-status receipts the\nchannel emits and which message operations it carries to the chat partner.\nA channel without a receipt leaves messages in the last reachable state; the\nUI uses these flags to avoid drawing unreachable status marks and offering\noperations the partner would not see."
     },
     "webitel.im.provider.v1.ProviderSummary": {
       "type": "object",
@@ -12344,7 +12444,7 @@
         },
         "capabilities": {
           "$ref": "#/definitions/webitel.im.provider.v1.ProviderStatusCapabilities",
-          "description": "Delivery-status receipts the channel is able to produce; unset when no\nprovider adapter is registered for the channel type."
+          "description": "Delivery-status receipts and message operations of the channel; unset when no\nprovider adapter is registered for the channel type."
         },
         "address": {
           "type": "string",
