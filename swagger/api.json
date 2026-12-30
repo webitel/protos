@@ -29933,6 +29933,12 @@
           },
           {
             "type": "string",
+            "description": "Token issued by the web push proxy set in application.push_service.web.proxy.",
+            "name": "voip.web_proxy_token",
+            "in": "query"
+          },
+          {
+            "type": "string",
             "format": "byte",
             "description": "For FCM and APNS VoIP, optional encryption key used to encrypt push notifications",
             "name": "voip.secret",
@@ -30006,6 +30012,12 @@
           },
           {
             "type": "string",
+            "description": "Token issued by the web push proxy set in application.push_service.web.proxy.",
+            "name": "voip.web_proxy_token",
+            "in": "query"
+          },
+          {
+            "type": "string",
             "format": "byte",
             "description": "For FCM and APNS VoIP, optional encryption key used to encrypt push notifications",
             "name": "voip.secret",
@@ -30017,6 +30029,29 @@
             "description": "A successful response.",
             "schema": {
               "$ref": "#/definitions/webitel.im.api.gateway.v1.UnregisterDeviceResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/google.rpc.Status"
+            }
+          }
+        }
+      }
+    },
+    "/im/v1/auth/devices/web/key": {
+      "get": {
+        "tags": [
+          "webitel.im.api.gateway.v1.Account"
+        ],
+        "summary": "Public VAPID key of the caller's application for direct web push.",
+        "operationId": "Account_GetWebPushKey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/webitel.im.api.gateway.v1.GetWebPushKeyResponse"
             }
           },
           "default": {
@@ -31399,7 +31434,7 @@
           },
           {
             "type": "string",
-            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nEach item is one membership period of the caller: \"created_at\" is when the caller\njoined (Started at), \"updated_at\" is when they left (Ended at), \"subject\" is the\nchat name as the caller saw it.\nSort-only keys: \"channel_name\", \"queue_name\" (threads without a value sort last),\n\"duration\" (updated_at - created_at of the period).\nDefault: \"-updated_at\".",
+            "description": "Sorting field.\nOptional \"+\" or \"-\" prefix indicates ascending or descending order.\nExample: \"-created_at\", \"subject\"\nEach item is one membership period of the caller: \"created_at\" is when the caller\njoined (Started at), \"updated_at\" is when they left (Ended at), \"subject\" is the\nchat name as the caller saw it.\nSort-only keys: \"name\" (display name of the other participant, as in Search),\n\"channel_name\", \"queue_name\" (threads without a value sort last),\n\"duration\" (updated_at - created_at of the period).\nDefault: \"-updated_at\".",
             "name": "sort",
             "in": "query"
           },
@@ -31429,8 +31464,19 @@
           },
           {
             "type": "string",
-            "description": "Case-insensitive substring match against the chat name as the caller saw it\n(Thread.subject in the response).",
+            "description": "Case-insensitive substring match against the chat name as the caller saw it\n(Thread.subject in the response). See q_scope to search by participants.",
             "name": "q",
+            "in": "query"
+          },
+          {
+            "enum": [
+              "THREAD_SEARCH_QUERY_SCOPE_ALL",
+              "THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS"
+            ],
+            "type": "string",
+            "default": "THREAD_SEARCH_QUERY_SCOPE_ALL",
+            "description": "Scope of the free-text query q. Default ALL matches the chat name only.\nCOUNTERPARTS matches q only against the display names of the other participants\nwhose membership overlapped the caller's period. Ignored when q is empty.\n\n - THREAD_SEARCH_QUERY_SCOPE_ALL: Default: q is matched against the whole thread (subject, all members, variables).\n - THREAD_SEARCH_QUERY_SCOPE_COUNTERPARTS: q is matched only against the other participants of the thread (not the\ncaller), by the display name the caller sees for them. Subject, variables\nand the caller's own name are not matched. Real name, username or phone of\na participant are never matched when they are hidden from the caller.",
+            "name": "q_scope",
             "in": "query"
           }
         ],
@@ -75318,6 +75364,10 @@
           "description": "Identifier of the specific integration app or bot.",
           "type": "string"
         },
+        "capabilities": {
+          "description": "Message operations supported by the channel the contact reaches the thread\nthrough: the provider gate, or Webitel itself for contacts without a gate\n(portal, widget and mobile application clients, operators, bots).\nSet for the contacts of thread members only, since one contact may use\ndifferent channels in different threads. Unset when the channel cannot be\nresolved: treat every operation as unsupported.",
+          "$ref": "#/definitions/webitel.im.api.gateway.v1.MessageCapabilities"
+        },
         "created_at": {
           "description": "Record creation timestamp (Unix Epoch in milliseconds).",
           "type": "string",
@@ -75949,6 +75999,15 @@
             "type": "object",
             "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadUpdates"
           }
+        }
+      }
+    },
+    "webitel.im.api.gateway.v1.GetWebPushKeyResponse": {
+      "type": "object",
+      "properties": {
+        "public_key": {
+          "description": "base64url without padding, 65-byte uncompressed P-256 point.",
+          "type": "string"
         }
       }
     },
@@ -76723,6 +76782,24 @@
         }
       }
     },
+    "webitel.im.api.gateway.v1.MessageCapabilities": {
+      "description": "MessageCapabilities declares which operations on messages the contact is\nguaranteed to see in the channel they write through.",
+      "type": "object",
+      "properties": {
+        "delete": {
+          "description": "A deletion of a sent message is applied on the contact's side.",
+          "type": "boolean"
+        },
+        "edit": {
+          "description": "An edit of a sent message is shown to the contact.",
+          "type": "boolean"
+        },
+        "reply": {
+          "description": "A reply is shown to the contact as a quote of the original message.",
+          "type": "boolean"
+        }
+      }
+    },
     "webitel.im.api.gateway.v1.MessageContact": {
       "type": "object",
       "properties": {
@@ -76845,6 +76922,10 @@
         "web": {
           "title": "For web push: endpoint + keys (P-256 ECDH)",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.WebPushSubscription"
+        },
+        "web_proxy_token": {
+          "description": "Token issued by the web push proxy set in application.push_service.web.proxy.",
+          "type": "string"
         }
       }
     },
@@ -77452,7 +77533,7 @@
       "type": "object",
       "properties": {
         "channel": {
-          "description": "Channel the external participant reaches the thread through: a provider\ngate (WhatsApp, Facebook, Viber BM, custom) or a portal / widget\napplication. Unset when it cannot be resolved (e.g. an internal thread).\nSearch sorts by channel.name with the sort-only key \"channel_name\"\n(+channel_name / -channel_name); threads without a gate name sort last.",
+          "description": "Channel the external participant reaches the thread through: a provider\ngate (WhatsApp, Facebook, Viber BM, custom) or a portal / widget\napplication. Unset when the thread has no known source (e.g. an internal thread).\nWhen its details cannot be read, only id is certain: type may be\nUNSPECIFIED and name / address empty.\nSearch sorts by channel.name with the sort-only key \"channel_name\"\n(+channel_name / -channel_name); threads without a gate name sort last.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.ThreadChannel"
         },
         "created_at": {
@@ -77482,7 +77563,7 @@
           "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage"
         },
         "last_msg": {
-          "description": "Last message of the linked thread.",
+          "description": "Last message of the linked thread.\nIn SearchLeft: the last message within the caller's membership period, where\na system message is returned only when the period has no other messages.",
           "$ref": "#/definitions/webitel.im.api.gateway.v1.HistoryMessage"
         },
         "members": {
@@ -81169,11 +81250,19 @@
       ]
     },
     "webitel.im.provider.v1.ProviderStatusCapabilities": {
-      "description": "ProviderStatusCapabilities declares which delivery-status receipts the\nchannel emits. A channel without a capability leaves messages in the last\nreachable state; the UI uses these flags to avoid drawing unreachable\nstatus marks.",
+      "description": "ProviderStatusCapabilities declares which delivery-status receipts the\nchannel emits and which message operations it carries to the chat partner.\nA channel without a receipt leaves messages in the last reachable state; the\nUI uses these flags to avoid drawing unreachable status marks and offering\noperations the partner would not see.",
       "type": "object",
       "properties": {
+        "delete": {
+          "description": "A deletion of a sent message reaches the chat partner.",
+          "type": "boolean"
+        },
         "delivered": {
           "description": "The channel emits delivery receipts.",
+          "type": "boolean"
+        },
+        "edit": {
+          "description": "An edit of a sent message reaches the chat partner.",
           "type": "boolean"
         },
         "failed": {
@@ -81182,6 +81271,10 @@
         },
         "read": {
           "description": "The channel emits read/seen receipts.",
+          "type": "boolean"
+        },
+        "reply": {
+          "description": "A reply reaches the chat partner as a native quote of the original message.",
           "type": "boolean"
         },
         "typing": {
@@ -81198,7 +81291,7 @@
           "type": "string"
         },
         "capabilities": {
-          "description": "Delivery-status receipts the channel is able to produce; unset when no\nprovider adapter is registered for the channel type.",
+          "description": "Delivery-status receipts and message operations of the channel; unset when no\nprovider adapter is registered for the channel type.",
           "$ref": "#/definitions/webitel.im.provider.v1.ProviderStatusCapabilities"
         },
         "contact": {
@@ -85444,6 +85537,10 @@
     {
       "description": "VoIP Identity service",
       "name": "webitel.im.service.voip.v1.Identity"
+    },
+    {
+      "description": "VoIP Location service ; wakes up the IM end-User device(s) to (re-)REGISTER\nthe SIP location, so the incoming call can be routed (forked) to.",
+      "name": "webitel.im.service.voip.v1.Location"
     },
     {
       "description": "Retrieval serves read-only search and lookup over the knowledge base for\nagents (search/resolve/suggest) and bots (semantic_search/menu).\nAll endpoints return an empty list with HTTP 200 on no match, never an error.",
