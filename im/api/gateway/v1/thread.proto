@@ -264,6 +264,8 @@ message Thread {
   repeated ThreadMember members = 10;
 
   // Last message of the linked thread.
+  // In SearchLeft: the last message within the caller's membership period, where
+  // a system message is returned only when the period has no other messages.
   HistoryMessage last_msg = 11;
 
   // User-specific settings for this thread.
@@ -577,7 +579,8 @@ message SearchLeftRequest {
   // Each item is one membership period of the caller: "created_at" is when the caller
   // joined (Started at), "updated_at" is when they left (Ended at), "subject" is the
   // chat name as the caller saw it.
-  // Sort-only keys: "channel_name", "queue_name" (threads without a value sort last),
+  // Sort-only keys: "name" (display name of the other participant, as in Search),
+  // "channel_name", "queue_name" (threads without a value sort last),
   // "duration" (updated_at - created_at of the period).
   // Default: "-updated_at".
   string sort = 3 [
@@ -605,11 +608,16 @@ message SearchLeftRequest {
   repeated string ids = 6 [(buf.validate.field).repeated.items.string.uuid = true];
 
   // Case-insensitive substring match against the chat name as the caller saw it
-  // (Thread.subject in the response).
+  // (Thread.subject in the response). See q_scope to search by participants.
   string q = 7 [(buf.validate.field).string = {
     min_len: 0
     max_len: 256
   }];
+
+  // Scope of the free-text query q. Default ALL matches the chat name only.
+  // COUNTERPARTS matches q only against the display names of the other participants
+  // whose membership overlapped the caller's period. Ignored when q is empty.
+  ThreadSearchQueryScope q_scope = 8;
 }
 
 message SearchLeftResponse {
