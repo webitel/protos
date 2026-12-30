@@ -162,6 +162,8 @@ message Thread {
   repeated ThreadMember members = 11;
 
   // Last message of the linked thread.
+  // In SearchLeft: the last message within the member's membership period, where
+  // a system message is returned only when the period has no other messages.
   webitel.im.service.thread.v1.HistoryMessage last_msg = 12;
 
   // Optional variables associated with the thread.
@@ -496,6 +498,7 @@ message SearchLeftRequest {
   // Sorting field.
   // Optional "+" or "-" prefix indicates ascending or descending order.
   // Example: "-created_at", "subject"
+  // Sort-only keys: "counterpart_name", "source_name", "queue_name", "duration".
   string sort = 5 [
     (buf.validate.field).string.pattern = "^[+-]?[a-z_]+$",
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
@@ -530,6 +533,11 @@ message SearchLeftRequest {
     min_len: 0
     max_len: 256
   }];
+
+  // Scope of the free-text query q. Default ALL matches the thread name only.
+  // COUNTERPARTS matches q only against the display names of the other participants
+  // whose membership overlapped the member's period. Ignored when q is empty.
+  ThreadSearchQueryScope q_scope = 11;
 }
 
 message SearchLeftResponse {
