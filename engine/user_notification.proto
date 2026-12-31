@@ -37,11 +37,46 @@ message UserNotification {
     success = 4;
   }
 
+  enum WarningId {
+    warning_id_unspecified = 0;
+    password_expires_soon = 1;
+    license_expires_soon = 2;
+    token_expires_soon = 3;
+  }
+
+  message PasswordExpiry {
+    int64 days_remaining = 1;
+    int64 expires_at = 2;
+  }
+
+  message LicenseExpiry {
+    int64 days_remaining = 1;
+    int64 expires_at = 2;
+    string license_name = 3;
+  }
+
+  message TokenExpiry {
+    int64 days_remaining = 1;
+    int64 expires_at = 2;
+    string token_id = 3;
+    string usage = 4;
+  }
+
+  message WarningData {
+    PasswordExpiry password_expiry = 1;
+    LicenseExpiry license_expiry = 2;
+    TokenExpiry token_expiry = 3;
+  }
+
   int64 id = 1;
   int64 created_at = 2;
   Type type = 3;
   string message = 4;
   int64 read_at = 5;
+  // Output only. Which system warning this is. Not set for notifications sent from a flow.
+  WarningId warning_id = 6;
+  // Output only. Values for the localized text, as they were when the warning was shown.
+  WarningData warning_data = 7;
 }
 
 message SearchUserNotificationRequest {
@@ -52,6 +87,8 @@ message SearchUserNotificationRequest {
   repeated string fields = 5;
   FilterBetween created_at = 6;
   optional bool read = 7;
+  // With q: also returns system notifications with these warnings. Without q: returns only them.
+  repeated UserNotification.WarningId warning_id = 8;
 }
 
 message ListUserNotification {
@@ -63,6 +100,8 @@ message CountUserNotificationRequest {
   string q = 1;
   FilterBetween created_at = 2;
   optional bool read = 3;
+  // Same as in SearchUserNotificationRequest.
+  repeated UserNotification.WarningId warning_id = 4;
 }
 
 message CountUserNotificationResponse {
