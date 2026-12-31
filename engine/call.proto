@@ -56,6 +56,19 @@ service CallService {
     };
   }
 
+  // CountMissedCall returns the number of unseen missed calls of the current user for the last 7 days.
+  rpc CountMissedCall(CountMissedCallRequest) returns (CountMissedCallResponse) {
+    option (google.api.http) = {get: "/calls/missed/count"};
+  }
+
+  // MarkSeenMissedCall marks the missed calls of the current user as seen and returns how many were unseen.
+  rpc MarkSeenMissedCall(MarkSeenMissedCallRequest) returns (MarkSeenMissedCallResponse) {
+    option (google.api.http) = {
+      post: "/calls/missed/seen"
+      body: "*"
+    };
+  }
+
   // --- Active Calls ---
 
   // SearchActiveCall returns a list of all calls currently in progress.
@@ -172,6 +185,18 @@ service CallService {
       body: "*"
     };
   }
+}
+
+message CountMissedCallRequest {}
+
+message CountMissedCallResponse {
+  optional int64 count = 1;
+}
+
+message MarkSeenMissedCallRequest {}
+
+message MarkSeenMissedCallResponse {
+  optional int64 count = 1;
 }
 
 message RedialCallRequest {
