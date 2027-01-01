@@ -1,0 +1,159 @@
+syntax = "proto3";
+
+package webitel_media_exporter;
+
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/webitel/pdf/api/pdf;pdf";
+
+// ExportService runs data exports as background jobs of the calling user
+// that can be paused, resumed and canceled.
+service ExportService {
+  // Starts a new export job. Fails when the user already has an active job of this type.
+  rpc CreateExport(CreateExportRequest) returns (Export) {
+    option (google.api.http) = {
+      post: "/exports"
+      body: "*"
+    };
+  }
+
+  // Lists the caller's in-progress and paused export jobs.
+  rpc ListActiveExports(ListActiveExportsRequest) returns (ListActiveExportsResponse) {
+    option (google.api.http) = {get: "/exports/active"};
+  }
+
+  // Returns one export job of the caller.
+  rpc GetExport(GetExportRequest) returns (Export) {
+    option (google.api.http) = {get: "/exports/{id}"};
+  }
+
+  // Pauses an in-progress export job.
+  rpc PauseExport(PauseExportRequest) returns (Export) {
+    option (google.api.http) = {
+      post: "/exports/{id}/pause"
+      body: "*"
+    };
+  }
+
+  // Resumes a paused export job from the saved progress.
+  rpc ResumeExport(ResumeExportRequest) returns (Export) {
+    option (google.api.http) = {
+      post: "/exports/{id}/resume"
+      body: "*"
+    };
+  }
+
+  // Cancels an in-progress or paused export job.
+  rpc CancelExport(CancelExportRequest) returns (Export) {
+    option (google.api.http) = {
+      post: "/exports/{id}/cancel"
+      body: "*"
+    };
+  }
+
+  // Streams the file of a completed export job.
+  rpc DownloadExport(DownloadExportRequest) returns (stream DownloadExportResponse) {
+    option (google.api.http) = {get: "/exports/{id}/download"};
+  }
+}
+
+enum ExportType {
+  EXPORT_TYPE_UNSPECIFIED = 0;
+  EXPORT_TYPE_CASES = 1;
+}
+
+enum ExportFormat {
+  EXPORT_FORMAT_UNSPECIFIED = 0;
+  EXPORT_FORMAT_CSV = 1;
+  EXPORT_FORMAT_XLSX = 2;
+}
+
+enum ExportJobStatus {
+  EXPORT_JOB_STATUS_UNSPECIFIED = 0;
+  EXPORT_JOB_STATUS_IN_PROGRESS = 1;
+  EXPORT_JOB_STATUS_PAUSED = 2;
+  EXPORT_JOB_STATUS_COMPLETED = 3;
+  EXPORT_JOB_STATUS_FAILED = 4;
+  EXPORT_JOB_STATUS_CANCELED = 5;
+  EXPORT_JOB_STATUS_EXPIRED = 6;
+}
+
+message ExportError {
+  // Output only. Stable error id for localization.
+  string id = 1;
+  // Output only. English description of the error.
+  string message = 2;
+}
+
+message Export {
+  // Output only. Export job ID.
+  int64 id = 1;
+  // Output only. What is exported.
+  ExportType type = 2;
+  // Output only. File format of the result.
+  ExportFormat format = 3;
+  // Output only. Current lifecycle status.
+  ExportJobStatus status = 4;
+  // Output only. Number of exported records so far.
+  int64 processed = 5;
+  // Output only. Cancel was requested and is applied at the next safe stop point.
+  bool cancel_requested = 6;
+  // Output only. Reason of a failed export.
+  ExportError error = 7;
+  // Output only. Creation time (Unix millis).
+  int64 created_at = 8;
+  // Output only. Last change time (Unix millis).
+  int64 updated_at = 9;
+  // Output only. Time the job was paused (Unix millis), 0 when not paused.
+  int64 paused_at = 10;
+  // Output only. Time a paused job expires (Unix millis), 0 when not paused.
+  int64 expires_at = 11;
+  // Output only. Name of the result file.
+  string file_name = 12;
+}
+
+message CreateExportRequest {
+  // Required. What to export.
+  ExportType type = 1;
+  // Required. File format of the result.
+  ExportFormat format = 2;
+  // Column separator of a CSV file, a comma when empty.
+  string separator = 3;
+  // Search parameters of the exported list, as the list's export endpoint takes them
+  // (for cases: q, ids, sort, fields, filters, contact_id, qin, filters_v1).
+  google.protobuf.Struct params = 4;
+}
+
+message ListActiveExportsRequest {
+  // Only jobs of this type, all types when unspecified.
+  ExportType type = 1;
+}
+
+message ListActiveExportsResponse {
+  repeated Export items = 1;
+}
+
+message GetExportRequest {
+  int64 id = 1;
+}
+
+message PauseExportRequest {
+  int64 id = 1;
+}
+
+message ResumeExportRequest {
+  int64 id = 1;
+}
+
+message CancelExportRequest {
+  int64 id = 1;
+}
+
+message DownloadExportRequest {
+  int64 id = 1;
+}
+
+message DownloadExportResponse {
+  bytes data = 1;
+}
