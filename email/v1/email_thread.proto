@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package webitel.email.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "proto/webitel/option.proto";
+
+option go_package = "github.com/webitel/webitel-emails/api/email/v1;emailv1";
+
+// Serves operator decisions about an email conversation.
+service EmailThreadService {
+  option (option.objclass) = "email_thread";
+
+  // Links a conversation to a contact chosen by an operator. It outranks
+  // automatic contact resolution, including a later one. The contact itself is
+  // created in Contacts, under the operator's own session.
+  rpc BindEmailThreadContact(BindEmailThreadContactRequest) returns (BindEmailThreadContactResponse) {
+    option (google.api.http) = {
+      put: "/v1/email/threads/{thread_id}/contact"
+      body: "*"
+    };
+    option (option.access) = ACTION_UPDATE;
+  }
+
+  // Removes the contact of a conversation and keeps it that way: automatic
+  // resolution never writes over an unlinked conversation.
+  rpc UnbindEmailThreadContact(UnbindEmailThreadContactRequest) returns (UnbindEmailThreadContactResponse) {
+    option (google.api.http) = {delete: "/v1/email/threads/{thread_id}/contact"};
+    option (option.access) = ACTION_UPDATE;
+  }
+}
+
+// Request to link a conversation to a contact.
+message BindEmailThreadContactRequest {
+  // Conversation id.
+  int64 thread_id = 1 [(buf.validate.field).int64.gt = 0];
+  // Id of an existing contact of the same domain.
+  int64 contact_id = 2 [(buf.validate.field).int64.gt = 0];
+}
+
+// Empty response of a linked conversation.
+message BindEmailThreadContactResponse {}
+
+// Request to remove the contact of a conversation.
+message UnbindEmailThreadContactRequest {
+  // Conversation id.
+  int64 thread_id = 1 [(buf.validate.field).int64.gt = 0];
+}
+
+// Empty response of an unlinked conversation.
+message UnbindEmailThreadContactResponse {}
