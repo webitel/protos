@@ -59,6 +59,13 @@ service RoutingSchemaService {
             get: "/routing/schema/tags"
         };
     }
+
+    // List RoutingSchemaModules
+    rpc SearchRoutingSchemaModules(SearchRoutingSchemaModulesRequest) returns (ListRoutingSchemaModules) {
+        option (google.api.http) = {
+            get: "/routing/schema/{schema_id}/modules"
+        };
+    }
 }
 
 enum RoutingSchemaType {
@@ -67,6 +74,53 @@ enum RoutingSchemaType {
     chat = 2;
     processing = 3;
     service = 4;
+}
+
+enum RoutingSchemaModuleKind {
+    any = 0;
+    module = 1;
+    group = 2;
+}
+
+message RoutingSchemaModule {
+    string id = 1;
+    string name = 2;
+}
+
+message RoutingSchemaModuleGroup {
+    string id = 1;
+    string name = 2;
+    string color = 3;
+    bool collapsed = 4;
+    repeated RoutingSchemaModule modules = 5;
+}
+
+message RoutingSchemaModuleItem {
+    oneof item {
+        RoutingSchemaModule module = 1;
+        RoutingSchemaModuleGroup group = 2;
+    }
+}
+
+message SearchRoutingSchemaModulesRequest {
+    int64 schema_id = 1;
+    int32 page = 2;
+    int32 size = 3;
+    string q = 4;
+    string sort = 5;
+    RoutingSchemaModuleKind kind = 6;
+}
+
+message RoutingSchemaModuleListItem {
+    string id = 1;
+    string name = 2;
+    RoutingSchemaModuleKind kind = 3;
+    string group_id = 4;
+}
+
+message ListRoutingSchemaModules {
+    bool next = 1;
+    repeated RoutingSchemaModuleListItem items = 2;
 }
 
 message SchemaTag {
@@ -87,6 +141,7 @@ message PatchRoutingSchemaRequest {
     bool editor = 9;
     repeated SchemaTag tags = 10;
     string note = 11;
+    repeated RoutingSchemaModuleItem modules = 12;
 }
 
 message DeleteRoutingSchemaRequest {
@@ -107,6 +162,7 @@ message UpdateRoutingSchemaRequest {
     bool editor = 8;
     repeated SchemaTag tags = 9;
     string note = 10;
+    repeated RoutingSchemaModuleItem modules = 11;
 }
 
 message ReadRoutingSchemaRequest {
@@ -139,6 +195,7 @@ message CreateRoutingSchemaRequest {
     bool debug = 6;
     bool editor = 7;
     repeated SchemaTag tags = 8;
+    repeated RoutingSchemaModuleItem modules = 9;
 }
 
 message RoutingSchema {
@@ -156,6 +213,7 @@ message RoutingSchema {
     bool debug = 11;
     bool editor = 12;
     repeated SchemaTag tags = 13;
+    repeated RoutingSchemaModuleItem modules = 14;
 }
 
 message ListRoutingSchema {
